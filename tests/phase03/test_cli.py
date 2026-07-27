@@ -23,7 +23,6 @@ def write_state(path, **overrides):
 
 
 @pytest.mark.parametrize("argv", [
-    ["gate", "--phase", "03"],
     ["approve", "03"],
     ["reject", "03", "--reason", "no"],
     ["verify"],

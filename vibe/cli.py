@@ -1,20 +1,27 @@
 """Entry point for `python -m vibe`.
 
-Phase 03 wires the full argparse tree from docs/contracts/cli.md. `status` and
-`doctor` are implemented; every other subcommand exits 3 with "not implemented
-in this phase" rather than a traceback or a silent no-op.
+Phase 03 wired the full argparse tree from docs/contracts/cli.md. Phase 04 implements
+`gate`. `status`, `doctor`, and `gate` are implemented; every other subcommand still
+exits 3 with "not implemented in this phase" rather than a traceback or a silent no-op.
 """
 import argparse
+import subprocess
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
 from . import __version__
 from . import doctor as doctor_mod
+from . import evidence as evidence_mod
+from . import gitutil
 from . import state as state_mod
-from .errors import VibeError
+from .errors import GovernanceBlocked, Misconfigured, VibeError
 
 NOT_IMPLEMENTED = {
-    "gate", "approve", "reject", "verify", "report", "hooks", "shims", "init",
+    "approve", "reject", "verify", "report", "hooks", "shims", "init",
 }
+
+GATE_SCRIPT = Path("scripts/gate")
 
 
 def build_parser():
@@ -87,6 +94,86 @@ def cmd_doctor():
     return exit_code
 
 
+def _first_nonempty(text):
+    return next((line.strip() for line in text.splitlines() if line.strip()), "no output")
+
+
+def _now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def cmd_gate(args):
+    if not GATE_SCRIPT.exists():
+        raise Misconfigured(f"{GATE_SCRIPT} not found — run `vibe doctor`.")
+
+    if args.quick:
+        proc = subprocess.run(
+            [sys.executable, str(GATE_SCRIPT), "--quick"], capture_output=True, text=True,
+        )
+        print(_first_nonempty(proc.stdout + proc.stderr))
+        return 0 if proc.returncode == 0 else 1
+
+    state = state_mod.load()
+    phase = args.phase or state["phase"]
+
+    amend = Path(f"docs/phases/phase-{phase}-amend.md")
+    if amend.exists():
+        raise GovernanceBlocked(
+            f"pending amendment {amend} — merge or reject it before gating phase {phase}"
+        )
+
+    is_current = phase == state["phase"]
+    if is_current and state["status"] in ("not_started", "rejected"):
+        state_mod.transition(state, "in_progress")
+        state_mod.save(state)
+
+    started_at = _now()
+    proc = subprocess.run(
+        [sys.executable, str(GATE_SCRIPT), "--phase", phase], capture_output=True, text=True,
+    )
+    output = proc.stdout + proc.stderr
+    completed_at = _now()
+    output_line = evidence_mod.excerpt(output)
+
+    base_sha = gitutil.head_sha() or "uncommitted"
+    diff = gitutil.diffstat(None if base_sha == "uncommitted" else base_sha)
+
+    phase_file = Path(f"docs/phases/phase-{phase}.md")
+    declared = evidence_mod.declared_build_files(phase_file.read_text()) if phase_file.exists() else []
+    deviations = evidence_mod.find_deviations(diff["files"], declared, phase)
+
+    ev = evidence_mod.build(
+        phase=phase,
+        started_at=started_at,
+        completed_at=completed_at,
+        agent={"client": "unknown", "model": "unknown", "source": "unmeasured"},
+        gate={
+            "command": f"scripts/gate --phase {phase}",
+            "exit_code": proc.returncode,
+            "summary": "PASS" if proc.returncode == 0 else "FAIL",
+            "output_line": output_line,
+        },
+        diff={"base": base_sha, "head": "uncommitted", **diff},
+        declared_build=declared,
+        deviations=deviations,
+    )
+    evidence_mod.write(ev, phase, raw_output=output)
+    print(output_line)
+
+    if is_current:
+        state["active_deviations"] = deviations
+        state_mod.append_log(state, {
+            "phase": phase, "gate": output_line, "deviations": deviations,
+            "commit": base_sha, "evidence": f"docs/evidence/phase-{phase}.json",
+            "approved_by": None, "approved_at": None, "signature": None,
+        })
+        if proc.returncode == 0 and state["status"] == "in_progress":
+            state_mod.transition(state, "gated")
+        state_mod.save(state)
+
+    return 0 if proc.returncode == 0 else 1
+
+
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -109,6 +196,8 @@ def main(argv=None):
             return cmd_status()
         if command == "doctor":
             return cmd_doctor()
+        if command == "gate":
+            return cmd_gate(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code

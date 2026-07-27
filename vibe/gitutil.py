@@ -1,0 +1,75 @@
+"""Git plumbing for vibe: diffstat, HEAD sha, changed files, trailer read/write.
+All via subprocess on git — no GitPython, per invariant 5 (stdlib only)."""
+import subprocess
+
+# The canonical empty-tree object, present in every git repo — diffing against it
+# stands in for "no base commit yet" without a network call or a fixture.
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
+def _git(args, cwd=None):
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def head_sha(cwd=None, short=True):
+    args = ["rev-parse", "--short", "HEAD"] if short else ["rev-parse", "HEAD"]
+    try:
+        return _git(args, cwd=cwd).strip()
+    except subprocess.CalledProcessError:
+        return None
+
+
+def changed_files(base=None, head=None, cwd=None):
+    """Files changed between base and head. head=None diffs base against the working tree."""
+    target = base or EMPTY_TREE
+    if head is not None:
+        target = f"{target}..{head}"
+    out = _git(["diff", "--name-only", target], cwd=cwd)
+    return [line for line in out.splitlines() if line]
+
+
+def diffstat(base=None, head=None, cwd=None):
+    """files_changed/insertions/deletions/files between base and head (working tree if head=None)."""
+    target = base or EMPTY_TREE
+    if head is not None:
+        target = f"{target}..{head}"
+    out = _git(["diff", "--numstat", target], cwd=cwd)
+    files, insertions, deletions = [], 0, 0
+    for line in out.splitlines():
+        if not line.strip():
+            continue
+        added, removed, path = line.split("\t", 2)
+        insertions += int(added) if added.isdigit() else 0
+        deletions += int(removed) if removed.isdigit() else 0
+        files.append(path)
+    return {
+        "files_changed": len(files),
+        "insertions": insertions,
+        "deletions": deletions,
+        "files": files,
+    }
+
+
+def trailers(sha, cwd=None):
+    """Trailers on a commit's message as a dict, e.g. {"Phase": "04", "Gate": "PASS ..."}."""
+    message = _git(["log", "-1", "--format=%B", sha], cwd=cwd)
+    parsed = subprocess.run(
+        ["git", "interpret-trailers", "--parse"],
+        cwd=cwd, input=message, capture_output=True, text=True, check=True,
+    ).stdout
+    result = {}
+    for line in parsed.splitlines():
+        if ":" in line:
+            key, _, value = line.partition(":")
+            result[key.strip()] = value.strip()
+    return result
+
+
+def add_trailer(message, key, value, cwd=None):
+    """Return message with a `Key: value` trailer appended, via `git interpret-trailers`."""
+    return subprocess.run(
+        ["git", "interpret-trailers", "--trailer", f"{key}={value}"],
+        cwd=cwd, input=message, capture_output=True, text=True, check=True,
+    ).stdout

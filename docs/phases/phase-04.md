@@ -10,13 +10,13 @@ Build: vibe/gitutil.py — diffstat, HEAD sha, changed files, trailer read/write
   plugins/vibe-kit/templates/gate.py to the checks-only contract (no state write, no
   amendment check).
   The evidence compressor lands here, not later: full gate output goes to
-  docs/evidence/phase-NN.log (add to .gitignore); evidence carries the one line plus a
-  <=400-char failure_excerpt extracted deterministically — first line matching
-  FAIL|ERROR|assert|Traceback, plus its file:line. Write the additive evidence blocks with
-  placeholders (tokens.source "unmeasured", context/model/efficiency present and zeroed) so
-  P14-P17 fill fields rather than change a schema. Record efficiency.gate_attempts by
-  counting prior evidence writes for the same phase at the same base sha; set rework true on
-  the second attempt.
+  docs/evidence/phase-NN.log (add to .gitignore); the <=400-char failure_excerpt is
+  extracted deterministically — first line matching FAIL|ERROR|assert|Traceback, plus its
+  file:line — and stored in gate.output_line, replacing scripts/gate's own <=160-char line
+  for the JSON evidence (the short line still goes to stdout per AGENTS.md). tokens/context/
+  efficiency blocks have no home in evidence.schema.json (additionalProperties: false
+  throughout) and are not added here — see decisions.md; a dedicated amendment lands them
+  when P14-P17 need them.
 Gate: scripts/gate --phase 04   (must exit 0)
 Mock: nothing — gate runs for real against this repo and against fixture repos in tmp_path
 Out of scope: approval (P05, P06), policy and secrets (P09), populating the additive

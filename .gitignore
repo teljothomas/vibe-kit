@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 
 graphify-out/
+docs/evidence/*.log

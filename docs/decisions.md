@@ -114,3 +114,12 @@ supersede a prior decision.
   against invariant 10's 60-line cap — a live breach that `vibe doctor` reported as WARN the
   moment Phase 03 built the check. Trimmed to 58 by condensing the shim step and dropping a
   closing line that restated "do not write product code" from the top of the file.
+
+- 2026-07-27 — Phase-04 scope fix: the Build line asked for tokens/context/efficiency
+  evidence blocks (gate_attempts, rework, etc.) that evidence.schema.json has no home for —
+  every object in the schema is additionalProperties: false, and unlike phase-07.md and
+  phase-14.md, phase-04.md carried no "write phase-04-amend.md first" note for touching
+  docs/contracts/ (invariant 6). Narrowed: the 400-char failure_excerpt is computed by
+  vibe gate itself and written into the existing gate.output_line field instead of a new
+  field; the tokens/context/efficiency blocks are deferred to a dedicated amendment when
+  P14-P17 actually need them, rather than added speculatively now.
