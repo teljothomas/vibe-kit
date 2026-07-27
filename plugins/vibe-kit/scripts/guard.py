@@ -163,9 +163,9 @@ def is_governance_bypass(cmd):
             continue
         for i, tok in enumerate(parts):
             name = re.sub(r"\.(exe|py)$", "", os.path.basename(tok), flags=re.IGNORECASE)
-            if name != "vibe":
+            if name.lower() != "vibe":
                 continue
-            rest = parts[i + 1:]
+            rest = [r.lower() for r in parts[i + 1:]]
             if rest[:1] in (["approve"], ["reject"]):
                 return True
             if rest[:2] == ["hooks", "uninstall"]:

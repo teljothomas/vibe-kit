@@ -53,3 +53,11 @@ supersede a prior decision.
 - 2026-07-27 — Phase 02: `docs/state.json` stays untouched (still `phase: "00"`,
   `status: "not_started"`), same reasoning as the Phase 00/01 entries — nothing calls
   `vibe gate` yet.
+- 2026-07-27 — Post-Phase-02 hardening: an automated commit security review flagged
+  `guard.py::is_governance_bypass`'s program-name check (`name != "vibe"`) as
+  case-sensitive, which under-blocks on Windows where executable resolution is
+  case-insensitive (`VIBE approve`, `Vibe.exe approve`). Fixed to compare
+  lower-cased; three regression cases added to
+  `tests/phase02/test_guard.py::test_bash_blocks_governance_bypass_commands`. Scoped
+  as a targeted fix to already-shipped Phase 02 code rather than a Phase 03 item —
+  Phase 03's own `Build:` line is unaffected.

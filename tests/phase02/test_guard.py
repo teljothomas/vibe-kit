@@ -275,6 +275,9 @@ def test_non_vibe_repo_noop_for_protected_write(tmp_path):
     "vibe hooks uninstall",
     "echo hi && vibe approve 02",
     "python -m vibe approve 02 --as me",
+    "VIBE approve 02",
+    "Vibe.exe APPROVE 02",
+    "VIBE HOOKS UNINSTALL",
 ])
 def test_bash_blocks_governance_bypass_commands(tmp_path, command):
     root = make_repo(tmp_path, read_line="docs/contracts/governance.schema.json")
