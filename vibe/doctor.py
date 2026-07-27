@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import githooks as githooks_mod
 from . import governance as governance_mod
 from . import signing as signing_mod
 
@@ -63,10 +64,16 @@ def check_signing(config):
 
 
 def check_hooks_installed():
-    hook = Path(".git/hooks/pre-commit")
-    if hook.exists():
-        return _pass_fail("hooks", True, str(hook))[0]
-    return _warn("hooks", "pre-commit not installed (P08)")
+    """PASS when both pre-commit and pre-push carry the vibe-managed sentinel."""
+    missing = []
+    for name in githooks_mod.HOOK_NAMES:
+        hook = Path(".git/hooks") / name
+        if not githooks_mod._is_vibe_managed(hook):
+            missing.append(name)
+    if not missing:
+        return _pass_fail("hooks", True, "pre-commit, pre-push")[0]
+    return _pass_fail("hooks", False,
+                      f"missing: {', '.join(missing)} — run: vibe hooks install")
 
 
 def _resident_line(path, cap):
@@ -105,7 +112,15 @@ def run():
         failed = failed or not ok
 
     lines.append(check_signing(config))
-    lines.append(check_hooks_installed())
+
+    hooks_result = check_hooks_installed()
+    if isinstance(hooks_result, tuple):
+        line, ok = hooks_result
+        lines.append(line)
+        failed = failed or not ok
+    else:
+        lines.append(hooks_result)
+
     lines.extend(check_resident_budget(config))
 
     return lines, (1 if failed else 0)

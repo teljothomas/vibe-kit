@@ -18,6 +18,9 @@ from . import __version__
 from . import approvals as approvals_mod
 from . import doctor as doctor_mod
 from . import evidence as evidence_mod
+from . import githooks as githooks_mod
+from . import policy as policy_mod
+from . import secrets as secrets_mod
 from . import gitutil
 from . import governance as governance_mod
 from . import signing as signing_mod
@@ -25,7 +28,7 @@ from . import state as state_mod
 from .errors import GovernanceBlocked, Misconfigured, VibeError
 
 NOT_IMPLEMENTED = {
-    "verify", "report", "hooks", "shims", "init",
+    "verify", "report", "shims", "init",
 }
 
 GATE_SCRIPT = Path("scripts/gate")
@@ -103,6 +106,19 @@ def cmd_doctor():
     return exit_code
 
 
+def cmd_hooks(args):
+    if args.action == "install":
+        installed = githooks_mod.install()
+        print(f"installed: {', '.join(installed)}")
+    else:
+        removed = githooks_mod.uninstall()
+        if removed:
+            print(f"uninstalled: {', '.join(removed)}")
+        else:
+            print("no vibe hooks to remove")
+    return 0
+
+
 def _first_nonempty(text):
     return next((line.strip() for line in text.splitlines() if line.strip()), "no output")
 
@@ -151,6 +167,13 @@ def cmd_gate(args):
     declared = evidence_mod.declared_build_files(phase_file.read_text()) if phase_file.exists() else []
     deviations = evidence_mod.find_deviations(diff["files"], declared, phase)
 
+    # Policy and secrets checks
+    config = governance_mod.load()
+    policy_path = config.get("policy_file", "docs/policy.yaml")
+    policy = policy_mod.load(policy_path)
+    policy_result = policy_mod.check_policy(policy, diff=diff, staged_files=diff.get("files", []))
+    scan_result = secrets_mod.scan(".")
+
     ev = evidence_mod.build(
         phase=phase,
         started_at=started_at,
@@ -165,6 +188,8 @@ def cmd_gate(args):
         diff={"base": base_sha, "head": "uncommitted", **diff},
         declared_build=declared,
         deviations=deviations,
+        policy={"violations": policy_result.violations, "requires_human": policy_result.requires_human},
+        secrets={"scanned": scan_result.scanned, "findings": scan_result.findings},
     )
     evidence_mod.write(ev, phase, raw_output=output)
     print(output_line)
@@ -282,6 +307,8 @@ def main(argv=None):
             return cmd_approve(args)
         if command == "reject":
             return cmd_reject(args)
+        if command == "hooks":
+            return cmd_hooks(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code

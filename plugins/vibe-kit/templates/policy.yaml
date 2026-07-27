@@ -1,0 +1,53 @@
+# Policy configuration for vibe-kit
+#
+# This file is parsed by a hand-rolled subset parser (no YAML library).
+# Only the blocks documented below are supported.  Using any construct
+# outside this subset will cause `vibe gate` to exit 3.
+
+# ───────────────────────────────────────────────────────────
+# require_human — glob patterns for paths that force human approval
+# even when human_gate is "off".  Any staged file matching a glob
+# here will require `vibe approve` before the commit proceeds.
+# ───────────────────────────────────────────────────────────
+require_human:
+  - "docs/governance.json"
+  - "docs/policy.yaml"
+  - "docs/contracts/**"
+
+# ───────────────────────────────────────────────────────────
+# banned_deps — package names that must never appear in dependency
+# manifests (requirements.txt, package.json, etc.).
+# ───────────────────────────────────────────────────────────
+banned_deps:
+  - "pyyaml"
+  - "ruamel.yaml"
+
+# ───────────────────────────────────────────────────────────
+# max_files_changed — gate fails if a single phase diff touches
+# more files than this limit.
+# ───────────────────────────────────────────────────────────
+max_files_changed: 40
+
+# ───────────────────────────────────────────────────────────
+# max_insertions — gate fails if a single phase diff adds more
+# lines than this limit.
+# ───────────────────────────────────────────────────────────
+max_insertions: 2000
+
+# ───────────────────────────────────────────────────────────
+# token_budget — per-phase and total token budgets (parsed and
+# validated now; enforcement deferred to Phase 16).
+# ───────────────────────────────────────────────────────────
+token_budget:
+  per_phase: 50000
+  total: 500000
+
+# ───────────────────────────────────────────────────────────
+# models — allowed model list and default model (parsed and
+# validated now; enforcement deferred to Phase 16).
+# ───────────────────────────────────────────────────────────
+models:
+  allowed:
+    - "gemini-2.5-pro"
+    - "gemini-2.5-flash"
+  default: "gemini-2.5-flash"

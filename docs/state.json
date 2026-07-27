@@ -1,8 +1,29 @@
 {
-  "phase": "00",
-  "status": "not_started",
-  "log": [],
-  "active_deviations": [],
+  "phase": "09",
+  "status": "approved",
+  "log": [
+    {
+      "phase": "09",
+      "gate": "PASS phase-09 1/1",
+      "deviations": [
+        "docs/state.json",
+        "scripts/gate",
+        "vibe/cli.py",
+        "vibe/doctor.py"
+      ],
+      "commit": "14e6efd",
+      "evidence": "docs/evidence/phase-09.json",
+      "approved_by": "(gate:off)",
+      "approved_at": "2026-07-27T14:07:04Z",
+      "signature": null
+    }
+  ],
+  "active_deviations": [
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/cli.py",
+    "vibe/doctor.py"
+  ],
   "resolved_deviations": [],
   "next": "run phase 00",
   "schema": 2

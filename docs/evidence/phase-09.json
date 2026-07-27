@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "phase": "09",
+  "started_at": "2026-07-27T14:07:03Z",
+  "completed_at": "2026-07-27T14:07:04Z",
+  "agent": {
+    "client": "unknown",
+    "model": "unknown",
+    "source": "unmeasured"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 09",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-09 1/1"
+  },
+  "diff": {
+    "base": "14e6efd",
+    "head": "uncommitted",
+    "files_changed": 4,
+    "insertions": 59,
+    "deletions": 8,
+    "files": [
+      "docs/state.json",
+      "scripts/gate",
+      "vibe/cli.py",
+      "vibe/doctor.py"
+    ]
+  },
+  "declared_build": [
+    "docs/policy.yaml",
+    "plugins/vibe-kit/templates/policy.yaml",
+    "vibe/policy.py",
+    "vibe/secrets.py"
+  ],
+  "deviations": [
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/cli.py",
+    "vibe/doctor.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}
