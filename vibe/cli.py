@@ -153,6 +153,15 @@ def cmd_gate(args):
             f"pending amendment {amend} — merge or reject it before gating phase {phase}"
         )
 
+    if phase != state["phase"] and state["status"] == "approved":
+        expected = f"{int(state['phase']) + 1:02d}"
+        if phase != expected:
+            raise GovernanceBlocked(
+                f"cannot gate phase {phase!r}: phase {expected!r} is next "
+                f"(current: {state['phase']!r}, approved)"
+            )
+        state_mod.advance_phase(state, phase)
+
     is_current = phase == state["phase"]
     if is_current and state["status"] in ("not_started", "rejected"):
         state_mod.transition(state, "in_progress")

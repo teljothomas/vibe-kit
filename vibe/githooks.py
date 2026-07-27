@@ -25,9 +25,25 @@ HOOK_NAMES = ("pre-commit", "pre-push")
 # Template: a thin Python shim that delegates to ``python -m vibe.githooks``.
 # The shim is self-contained (no vibe imports) so it works even when vibe is
 # not on sys.path — it shells out to ``python -m vibe.githooks <hook-name>``.
+# Polyglot shebang: valid /bin/sh *and* valid Python. `env python3` alone isn't
+# portable — on stock Windows, `python3` on PATH often resolves to the broken
+# Microsoft Store app-execution-alias stub (present, but not real Python), so
+# `exec python3 ... || exec python ...` can't fall back: exec already
+# succeeded in launching the stub. Probe with `python3 -c "pass"` (a real
+# functionality check, not just PATH presence) before committing to it.
 _HOOK_TEMPLATE = """\
-#!/usr/bin/env python3
+#!/bin/sh
 {sentinel}
+''':'
+if command -v python3 >/dev/null 2>&1 && python3 -c "pass" >/dev/null 2>&1; then
+    exec python3 "$0" "$@"
+elif command -v python >/dev/null 2>&1; then
+    exec python "$0" "$@"
+else
+    echo "vibe hook: no working python3 or python interpreter found" >&2
+    exit 1
+fi
+':'''
 import subprocess, sys
 rc = subprocess.run(
     [sys.executable, "-m", "vibe.githooks", "{hook_name}"],

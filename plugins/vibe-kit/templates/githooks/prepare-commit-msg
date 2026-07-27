@@ -1,4 +1,14 @@
-#!/usr/bin/env python3
+#!/bin/sh
+''':'
+if command -v python3 >/dev/null 2>&1 && python3 -c "pass" >/dev/null 2>&1; then
+    exec python3 "$0" "$@"
+elif command -v python >/dev/null 2>&1; then
+    exec python "$0" "$@"
+else
+    echo "vibe hook: no working python3 or python interpreter found" >&2
+    exit 1
+fi
+':'''
 """prepare-commit-msg hook: append Phase / Gate / Agent / Approved-by trailers.
 
 Installed by ``vibe init`` (Phase 08). Reads phase state from docs/state.json,

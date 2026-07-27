@@ -25,9 +25,6 @@ def write_state(path, **overrides):
 @pytest.mark.parametrize("argv", [
     ["verify"],
     ["report"],
-    ["hooks", "install"],
-    ["shims"],
-    ["init"],
 ])
 def test_unimplemented_subcommands_exit_3(argv, capsys):
     code = cli.main(argv)

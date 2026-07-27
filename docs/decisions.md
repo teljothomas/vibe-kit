@@ -173,3 +173,18 @@ supersede a prior decision.
   signers-file-only check never reported. `tests/phase03/test_doctor.py`'s existing WARN-signing
   test still holds unmodified (a bare repo has neither `gpg.format` nor a signers file, so it
   still WARNs) — no phase03 test needed updating.
+- 2026-07-27 — Phase 07-09 Process Fix: Phases 07, 08, and 09 were squashed into one commit (2b744c6) and skipped individual gate/evidence runs, violating the "one phase per session" rule. Phase 07's required amendment for touching docs/contracts/ was also skipped, violating invariant 6. Documented here retroactively to acknowledge the process breach and gap in evidence tracking.
+- 2026-07-27 — Phase 11 state-sync correction: `docs/state.json` still read `phase: "10"`
+  after Phase 11 was committed (c8f45c0) because nothing in `cmd_gate` ever called
+  `state.advance_phase()` — it existed and was unit-tested since Phase 01 but had no caller.
+  Wired it into `cmd_gate`: gating a phase one past an `approved` phase now calls
+  `advance_phase()` first; gating anything else from `approved` is refused with
+  `GovernanceBlocked` rather than silently skipping intermediate phases. First attempt at this
+  fix re-ran `vibe gate --phase 11` for real, which overwrote `docs/evidence/phase-11.json`
+  with a diff of the fix's own uncommitted edits instead of Phase 11's actual build — restored
+  from the original evidence (diff base `060f12e`, matching commit `c8f45c0`) and corrected the
+  `state.json` log entry's `commit`/`deviations`/`approved_at` fields to match it instead of
+  re-running the gate. Also removed `.aider.conf.yml`, `.continue/`, `.cursor/`, `.github/`,
+  `.windsurfrules`, `CONVENTIONS.md`, `docs/governance.json`, and `docs/policy.yaml` —
+  untracked scaffold output left behind by running `vibe init`/`vibe shims` against this
+  repo's own tree, not a governed project.
