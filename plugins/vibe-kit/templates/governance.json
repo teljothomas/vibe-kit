@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "human_gate": "off",
+  "attribution": true,
+  "secret_scan": true,
+  "policy_file": "docs/policy.yaml",
+  "signers_file": ".vibe/allowed_signers",
+  "protected_paths": [
+    "docs/governance.json",
+    "docs/policy.yaml",
+    "docs/approvals/**",
+    "docs/evidence/**",
+    "docs/contracts/**"
+  ]
+}

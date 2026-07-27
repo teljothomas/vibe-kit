@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""vibe-kit's own gate (BUILD_PLAN.md §2.6). Stdlib only.
+
+  scripts/gate --phase NN     run this phase's checks. exit 0 = pass.
+  scripts/gate --quick        lint/typecheck only.
+
+Prints exactly one line. Does not write docs/state.json or check for a pending
+amendment — `vibe gate` owns both once it exists (Phase 04).
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+CHECKS = {
+    "quick": [
+        [sys.executable, "-m", "py_compile", *sorted(str(p) for p in ROOT.glob("vibe/**/*.py"))],
+    ],
+    "00": [
+        [sys.executable, "-m", "pytest", "tests/phase00", "-q"],
+        [sys.executable, "-m", "vibe", "--version"],
+    ],
+    "01": [
+        [sys.executable, "-m", "pytest", "tests/phase01", "-q"],
+    ],
+    "02": [
+        [sys.executable, "-m", "pytest", "tests/phase02", "-q"],
+    ],
+}
+
+
+def run(cmd):
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if result.returncode != 0:
+        first = next(
+            (line for line in (result.stdout + result.stderr).splitlines() if line.strip()),
+            "no output",
+        )
+        return first[:160]
+    return None
+
+
+def run_all(label, cmds):
+    for cmd in cmds:
+        fail = run(cmd)
+        if fail:
+            print(f"FAIL {label} — {fail}")
+            sys.exit(1)
+    print(f"PASS {label} {len(cmds)}/{len(cmds)}")
+
+
+def main():
+    args = sys.argv[1:]
+
+    if "--quick" in args:
+        run_all("quick", CHECKS["quick"])
+        return
+
+    if "--phase" not in args:
+        print("FAIL gate — usage: scripts/gate --phase NN | scripts/gate --quick")
+        sys.exit(3)
+    phase = args[args.index("--phase") + 1]
+
+    cmds = CHECKS.get(phase)
+    if not cmds:
+        print(f"FAIL phase-{phase} — no checks defined. A phase without a gate cannot ship.")
+        sys.exit(1)
+
+    run_all(f"phase-{phase}", cmds)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,55 @@
+# Decisions
+
+Append-only. Narrowing-scope edits and design choices land here, one line each, in
+chronological order. Do not edit or delete existing entries — append a new one to
+supersede a prior decision.
+
+- 2026-07-27 — Phase 00: `scripts/gate`'s phase-00 checks and `tests/` depend on
+  pytest (dev-only, installed via pip on this machine). This does not violate
+  invariant 5 — that invariant binds the `vibe` CLI and the gate/guard scripts
+  shipped into governed projects, not vibe-kit's own dev tooling.
+- 2026-07-27 — Phase 00: `scripts/gate` implements the v2 contract (§2.6) directly —
+  no amendment check, no state write — rather than the v1 reference in
+  `plugins/vibe-kit/templates/gate.py`. That reference is untouched and stays as the
+  scaffold for new projects until Phase 04 shrinks it to match §2.6.
+- 2026-07-27 — Phase 00: `docs/state.json` is seeded at `phase: "00"`,
+  `status: "not_started"` and left untouched after the gate passes. No tooling owns
+  state transitions yet (`vibe gate` ships in Phase 04); hand-advancing it here would
+  be the agent writing its own state, which is exactly what governance later exists
+  to prevent.
+- 2026-07-27 — Phase 01: `docs/contracts/` gets all four schemas *and* `cli.md` in
+  this phase, not just `state.schema.json`/`governance.schema.json`. Invariant 6
+  freezes "contracts in §2" (the whole section) after Phase 01, and Phase 03's
+  `Read:` line already depends on `cli.md` existing — writing it now avoids an
+  amendment later just to unblock a Read scope.
+- 2026-07-27 — Phase 01: `docs/state.json` stays untouched (still `phase: "00"`,
+  `status: "not_started"`), same reasoning as the Phase 00 entry above — `state.py`
+  and `governance.py` are modeled and unit-tested in isolation this phase, nothing
+  yet calls them against the repo's own state file. Dogfooding the transition logic
+  on this repo starts in Phase 04 when `vibe gate` exists to own it.
+- 2026-07-27 — Phase 02: `guard.py`'s `DEFAULT_PROTECTED_PATHS` and
+  `protected_paths()` duplicate `vibe/governance.py`'s `DEFAULTS`/`is_protected`
+  rather than importing them. `guard.py` ships standalone into every governed
+  project's `.claude/plugins/vibe-kit/scripts/` and must keep working even when the
+  vibe-kit source tree (and its `vibe` package) is not on `PYTHONPATH` — the same
+  reasoning as the Phase 00 entry on `scripts/gate` vs. `templates/gate.py`.
+- 2026-07-27 — Phase 02: the new protected-path write block (Write/Edit/NotebookEdit)
+  and the Bash governance-bypass block (`vibe approve|reject|hooks uninstall`) are
+  checked *before* `in_subagent()` in `guard.py::main()` and never consult it.
+  Subagent exemption in v1 exists so the read-only `explorer` subagent isn't limited
+  to the phase's `Read:` line; it was never meant to let any caller — main agent or
+  subagent — write a protected path or run a human-only command. Invariant 2 makes
+  no exception for subagents, so neither does this check.
+- 2026-07-27 — Phase 02: the phase file's new `Risks:` line is additive to `Read:`
+  for allowed-*read*-path purposes only. It is never consulted by the protected-path
+  write block. A phase file is agent-written (§4), so if `Risks:` could unblock a
+  write, an agent could self-authorize writing `docs/governance.json` by naming it on
+  its own phase file — exactly what invariant 2 exists to prevent.
+- 2026-07-27 — Phase 02: `plugins/vibe-kit/hooks/hooks.json`'s `PreToolUse` matcher
+  gained `Write|Edit|NotebookEdit` alongside the v1 `Bash|Read|Grep|Glob`. Without
+  this, the new guard.py checks would never fire in a real Claude Code session — this
+  is a required companion change to the `Build:` item, not a scope expansion, so it
+  lands here rather than in a `phase-02-amend.md`.
+- 2026-07-27 — Phase 02: `docs/state.json` stays untouched (still `phase: "00"`,
+  `status: "not_started"`), same reasoning as the Phase 00/01 entries — nothing calls
+  `vibe gate` yet.

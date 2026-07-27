@@ -1,0 +1,8 @@
+{
+  "phase": "00",
+  "status": "not_started",
+  "log": [],
+  "active_deviations": [],
+  "resolved_deviations": [],
+  "next": "run phase 00"
+}

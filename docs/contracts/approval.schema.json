@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "docs/contracts/approval.schema.json",
+  "title": "vibe approval record (schema 1)",
+  "description": "BUILD_PLAN.md §2.4. Written by `vibe approve`/`vibe reject` to docs/approvals/phase-NN.json. evidence_sha256 binds the decision to the exact evidence file — if the agent modifies evidence after approval, `vibe verify` fails.",
+  "type": "object",
+  "required": [
+    "schema", "phase", "decision", "reviewer", "reason",
+    "at", "head", "evidence_sha256", "mode", "signature_ref"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "phase": { "type": "string" },
+    "decision": { "enum": ["approved", "rejected"] },
+    "reviewer": { "type": "string" },
+    "reason": { "type": "string" },
+    "at": { "type": "string", "format": "date-time" },
+    "head": { "type": "string" },
+    "evidence_sha256": { "type": "string" },
+    "mode": { "enum": ["on", "signed"] },
+    "signature_ref": { "type": "string" }
+  }
+}

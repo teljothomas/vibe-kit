@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "docs/contracts/evidence.schema.json",
+  "title": "vibe evidence ledger entry (schema 1)",
+  "description": "BUILD_PLAN.md §2.3. Written by `vibe gate` to docs/evidence/phase-NN.json once per gate run.",
+  "type": "object",
+  "required": [
+    "schema", "phase", "started_at", "completed_at", "agent",
+    "gate", "diff", "declared_build", "deviations", "policy", "secrets"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "phase": { "type": "string" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "completed_at": { "type": "string", "format": "date-time" },
+    "agent": {
+      "type": "object",
+      "required": ["client", "model", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "client": { "type": "string" },
+        "model": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["command", "exit_code", "summary", "output_line"],
+      "additionalProperties": false,
+      "properties": {
+        "command": { "type": "string" },
+        "exit_code": { "type": "integer" },
+        "summary": { "type": "string" },
+        "output_line": { "type": "string" }
+      }
+    },
+    "diff": {
+      "type": "object",
+      "required": ["base", "head", "files_changed", "insertions", "deletions", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": "string" },
+        "head": { "type": "string" },
+        "files_changed": { "type": "integer" },
+        "insertions": { "type": "integer" },
+        "deletions": { "type": "integer" },
+        "files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "declared_build": { "type": "array", "items": { "type": "string" } },
+    "deviations": { "type": "array", "items": { "type": "string" } },
+    "policy": {
+      "type": "object",
+      "required": ["violations", "requires_human"],
+      "additionalProperties": false,
+      "properties": {
+        "violations": { "type": "array", "items": { "type": "string" } },
+        "requires_human": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": ["scanned", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "scanned": { "type": "boolean" },
+        "findings": { "type": "integer" }
+      }
+    }
+  }
+}

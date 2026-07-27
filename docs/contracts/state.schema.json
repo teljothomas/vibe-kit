@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "docs/contracts/state.schema.json",
+  "title": "vibe state (schema 2)",
+  "description": "BUILD_PLAN.md §2.1. status transitions, enforced in vibe/state.py: not_started -> in_progress -> gated -> approved -> (next phase) not_started, with gated -> rejected -> in_progress as the other branch. Any other move raises and exits 2. A file without \"schema\" is v1: migrate in place on first read, back it up to docs/state.json.v1.bak.",
+  "type": "object",
+  "required": ["schema", "phase", "status", "log", "active_deviations", "resolved_deviations", "next"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 2 },
+    "phase": { "type": "string", "pattern": "^[0-9]{2}$" },
+    "status": { "enum": ["not_started", "in_progress", "gated", "approved", "rejected"] },
+    "log": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/logEntry" }
+    },
+    "active_deviations": { "type": "array", "items": { "type": "string" } },
+    "resolved_deviations": { "type": "array", "items": { "type": "string" } },
+    "next": { "type": "string" }
+  },
+  "$defs": {
+    "logEntry": {
+      "type": "object",
+      "required": [
+        "phase", "gate", "deviations", "commit", "evidence",
+        "approved_by", "approved_at", "signature"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "phase": { "type": "string" },
+        "gate": { "type": "string" },
+        "deviations": { "type": "array", "items": { "type": "string" } },
+        "commit": { "type": "string" },
+        "evidence": { "type": "string" },
+        "approved_by": { "type": "string" },
+        "approved_at": { "type": "string", "format": "date-time" },
+        "signature": { "type": "string" }
+      }
+    }
+  }
+}

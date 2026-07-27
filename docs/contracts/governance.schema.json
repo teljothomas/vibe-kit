@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "docs/contracts/governance.schema.json",
+  "title": "vibe governance config (schema 1)",
+  "description": "BUILD_PLAN.md §2.2. human_gate is the switch: off (machine gate only) -> on (approval file) -> signed (verified git signature). Default off so adoption costs nothing on day one.",
+  "type": "object",
+  "required": [
+    "schema", "human_gate", "attribution", "secret_scan",
+    "policy_file", "signers_file", "protected_paths"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "human_gate": { "enum": ["off", "on", "signed"] },
+    "attribution": { "type": "boolean" },
+    "secret_scan": { "type": "boolean" },
+    "policy_file": { "type": "string" },
+    "signers_file": { "type": "string" },
+    "protected_paths": { "type": "array", "items": { "type": "string" } }
+  }
+}
