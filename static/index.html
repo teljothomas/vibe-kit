@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI-OS · Engineering Control Plane</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">◈</span><span>AI-OS</span><small>Engineering Control Plane</small></div>
+      <div class="connection"><span class="pulse"></span><span id="provider">Connecting…</span></div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">AI-NATIVE SOFTWARE ENGINEERING</p>
+          <h1>Make AI work <em>governed, traceable, and useful.</em></h1>
+          <p class="lede">A local-first control plane that turns a product brief into durable knowledge, specialist-agent work, reviewable evidence, and human-approved delivery gates.</p>
+        </div>
+        <button class="primary" id="new-project-button">New project <span>+</span></button>
+      </section>
+
+      <section class="metrics" id="metrics" aria-label="Project metrics"></section>
+
+      <section class="workspace">
+        <aside class="project-nav panel">
+          <div class="section-title"><div><p class="eyebrow">WORKSPACES</p><h2>Projects</h2></div><button class="icon-button" id="small-new-project" title="Create project">+</button></div>
+          <div id="project-list" class="project-list"></div>
+          <div class="plugin-box"><p class="eyebrow">PLUGINS</p><div id="plugins"></div></div>
+        </aside>
+
+        <section class="main-content">
+          <div id="empty-state" class="panel empty-state" hidden>Select or create a project.</div>
+          <div id="project-view" hidden>
+            <section class="panel project-summary">
+              <div>
+                <p class="eyebrow">PROJECT KERNEL</p>
+                <h2 id="project-name"></h2>
+                <p id="project-brief" class="brief"></p>
+              </div>
+              <div class="project-actions"><button class="secondary" id="edit-brief">Update brief</button><button class="secondary" id="add-risk">Register risk</button></div>
+            </section>
+
+            <section class="panel phase-panel">
+              <div class="section-title"><div><p class="eyebrow">EXECUTION ENGINE</p><h2>Governed delivery plan</h2></div><span class="legend">Run → review → human gate</span></div>
+              <div id="phase-list" class="phase-list"></div>
+            </section>
+
+            <div class="two-column">
+              <section class="panel">
+                <div class="section-title"><div><p class="eyebrow">KNOWLEDGE ENGINE</p><h2>Context & source of truth</h2></div><button class="text-button" id="add-knowledge">Add knowledge</button></div>
+                <label class="query"><span>Context query</span><div><input id="context-query" placeholder="e.g. security, architecture, requirements" /><button id="run-context">Build context</button></div></label>
+                <div id="context-results" class="knowledge-list"></div>
+              </section>
+
+              <section class="panel">
+                <div class="section-title"><div><p class="eyebrow">GOVERNANCE</p><h2>Risk register</h2></div><span id="risk-count" class="count">0</span></div>
+                <div id="risk-list" class="risk-list"></div>
+              </section>
+            </div>
+
+            <section class="panel activity-panel">
+              <div class="section-title"><div><p class="eyebrow">AUDIT LEDGER</p><h2>Recent activity</h2></div></div>
+              <ol id="activity-list" class="activity-list"></ol>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="project-dialog"><form method="dialog" id="project-form"><button class="close" value="cancel" aria-label="Close">×</button><p class="eyebrow">NEW WORKSPACE</p><h2>Start from an outcome</h2><label>Project name<input name="name" required placeholder="Customer onboarding" /></label><label>Product brief<textarea name="brief" rows="6" required placeholder="What problem, for whom, and what success looks like?"></textarea></label><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button class="primary" value="default">Create governed project</button></div></form></dialog>
+
+    <dialog id="brief-dialog"><form method="dialog" id="brief-form"><button class="close" value="cancel" aria-label="Close">×</button><p class="eyebrow">PRODUCT DEFINITION</p><h2>Update product brief</h2><label>Brief<textarea name="brief" rows="8" required></textarea></label><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button class="primary" value="default">Save as knowledge</button></div></form></dialog>
+
+    <dialog id="knowledge-dialog"><form method="dialog" id="knowledge-form"><button class="close" value="cancel" aria-label="Close">×</button><p class="eyebrow">KNOWLEDGE OBJECT</p><h2>Add traceable knowledge</h2><label>Title<input name="title" required placeholder="Authentication constraint" /></label><label>Type<select name="kind"><option value="requirement">Requirement</option><option value="decision">Decision</option><option value="contract">Contract</option><option value="risk">Risk insight</option><option value="learning">Learning</option><option value="note">Note</option></select></label><label>Content<textarea name="content" rows="6" required placeholder="State the knowledge and its source or rationale."></textarea></label><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button class="primary" value="default">Add to knowledge graph</button></div></form></dialog>
+
+    <dialog id="risk-dialog"><form method="dialog" id="risk-form"><button class="close" value="cancel" aria-label="Close">×</button><p class="eyebrow">RISK REGISTER</p><h2>Make a risk explicit</h2><label>Risk title<input name="title" required placeholder="Provider outages delay delivery" /></label><div class="form-row"><label>Probability<select name="probability"><option>low</option><option selected>medium</option><option>high</option></select></label><label>Impact<select name="impact"><option>low</option><option selected>medium</option><option>high</option></select></label></div><label>Owner<input name="owner" placeholder="Engineering lead" /></label><label>Mitigation<textarea name="mitigation" rows="4" placeholder="Fallback provider, retry policy, and manual review path."></textarea></label><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button class="primary" value="default">Register risk</button></div></form></dialog>
+
+    <dialog id="gate-dialog"><form method="dialog" id="gate-form"><button class="close" value="cancel" aria-label="Close">×</button><p class="eyebrow">COMPLETION GATE</p><h2 id="gate-title">Review phase</h2><p class="dialog-note">Agents provide evidence. A named human decides whether work can progress.</p><label>Reviewer<input name="reviewer" required placeholder="Your name" /></label><label>Decision<select name="decision"><option value="accepted">Accept and unlock next stage</option><option value="rejected">Reject and send back for revision</option></select></label><label>Review note<textarea name="note" rows="4" placeholder="What evidence supports this decision?"></textarea></label><input type="hidden" name="phase_id" /><div class="dialog-actions"><button value="cancel" class="secondary">Cancel</button><button class="primary" value="default">Record decision</button></div></form></dialog>
+
+    <dialog id="run-dialog"><form method="dialog"><button class="close" value="cancel" aria-label="Close">×</button><p class="eyebrow">AGENT EVIDENCE</p><h2 id="run-title">Execution draft</h2><pre id="run-artifact"></pre><div class="dialog-actions"><button class="primary" value="default">Close</button></div></form></dialog>
+    <div id="toast" role="status"></div>
+    <script src="/app.js?v=1"></script>
+  </body>
+</html>

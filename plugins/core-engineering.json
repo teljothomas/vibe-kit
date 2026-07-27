@@ -1,0 +1,11 @@
+{
+  "id": "core-engineering",
+  "name": "Core Engineering Governance",
+  "version": "0.1.0",
+  "description": "Baseline lifecycle phases, review expectations, and audit-oriented completion gates.",
+  "contributes": {
+    "agents": ["chief_architect", "engineering_lead", "security_engineer", "qa_engineer"],
+    "gates": ["human_completion_gate"],
+    "knowledge_types": ["requirement", "decision", "contract", "risk", "learning"]
+  }
+}
