@@ -61,3 +61,19 @@ supersede a prior decision.
   `tests/phase02/test_guard.py::test_bash_blocks_governance_bypass_commands`. Scoped
   as a targeted fix to already-shipped Phase 02 code rather than a Phase 03 item —
   Phase 03's own `Build:` line is unaffected.
+- 2026-07-27 — Phase 03: `tests/{,phase00,phase01,phase02,phase03}/__init__.py` added
+  (empty). pytest's default rootdir-relative import mode fails when two phase
+  directories each hold a same-named module (`tests/phase00/test_cli.py` and the
+  new `tests/phase03/test_cli.py`) with no `__init__.py` to disambiguate them —
+  discovered running the full suite (`pytest tests`) after `scripts/gate --phase 03`
+  passed in isolation. Packages, not a rename, keep every phase's test filenames
+  matching what it tests.
+- 2026-07-27 — Phase 03: running `vibe status` against this repo's own
+  `docs/state.json` for the first time triggered `vibe/state.py`'s v1→v2 migration
+  (built and tested in Phase 01, never previously exercised against the real file —
+  Phases 00-02 only unit-tested it against `tmp_path` fixtures). The file gained
+  `"schema": 2`; `phase`/`status`/`log`/deviations are byte-identical, and
+  `docs/state.json.v1.bak` was written as the pre-migration copy. This is the
+  designed behavior (Phase 01's own accept criterion: "a v1 state file migrates
+  without loss"), not a Phase 03 state transition — no tooling advanced `phase` or
+  `status`.

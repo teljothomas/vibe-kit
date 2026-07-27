@@ -4,5 +4,6 @@
   "log": [],
   "active_deviations": [],
   "resolved_deviations": [],
-  "next": "run phase 00"
+  "next": "run phase 00",
+  "schema": 2
 }
