@@ -103,17 +103,6 @@ def test_approve_when_not_gated_is_blocked(tmp_path, monkeypatch, capsys):
     assert "not 'gated'" in capsys.readouterr().err
 
 
-def test_approve_sign_not_yet_supported(tmp_path, monkeypatch, capsys):
-    root = make_repo(tmp_path)
-    monkeypatch.chdir(root)
-    clean_human_env(monkeypatch)
-
-    code = cli.main(["approve", "05", "--sign"])
-
-    assert code == 3
-    assert "Phase 06" in capsys.readouterr().err
-
-
 def test_reject_returns_state_to_in_progress_and_records_reason(tmp_path, monkeypatch, capsys):
     root = make_repo(tmp_path)
     monkeypatch.chdir(root)

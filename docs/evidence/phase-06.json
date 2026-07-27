@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "phase": "06",
+  "started_at": "2026-07-27T13:18:25Z",
+  "completed_at": "2026-07-27T13:18:39Z",
+  "agent": {
+    "client": "unknown",
+    "model": "unknown",
+    "source": "unmeasured"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 06",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-06 1/1"
+  },
+  "diff": {
+    "base": "818ed4f",
+    "head": "uncommitted",
+    "files_changed": 12,
+    "insertions": 485,
+    "deletions": 24,
+    "files": [
+      "README.md",
+      "docs/decisions.md",
+      "docs/evidence/phase-06.json",
+      "scripts/gate",
+      "tests/phase05/test_cli_approve.py",
+      "tests/phase06/__init__.py",
+      "tests/phase06/test_cli_approve_signed.py",
+      "tests/phase06/test_doctor_signing.py",
+      "tests/phase06/test_signing.py",
+      "vibe/cli.py",
+      "vibe/doctor.py",
+      "vibe/signing.py"
+    ]
+  },
+  "declared_build": [
+    "gpg.format",
+    "user.signingkey",
+    "vibe/doctor.py",
+    "vibe/signing.py"
+  ],
+  "deviations": [
+    "README.md",
+    "docs/decisions.md",
+    "docs/evidence/phase-06.json",
+    "scripts/gate",
+    "tests/phase05/test_cli_approve.py",
+    "vibe/cli.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": false,
+    "findings": 0
+  }
+}

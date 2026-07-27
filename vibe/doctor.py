@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from . import governance as governance_mod
+from . import signing as signing_mod
 
 MIN_PYTHON = (3, 9)
 GUARD_PATH = Path("plugins/vibe-kit/scripts/guard.py")
@@ -52,10 +53,13 @@ def check_git_repo():
 
 
 def check_signing(config):
+    ready, detail = signing_mod.readiness()
+    if not ready:
+        return _warn("signing", f"{detail} (signed mode unavailable)")
     signers = Path(config.get("signers_file", ".vibe/allowed_signers"))
-    if signers.exists():
-        return _pass_fail("signing", True, str(signers))[0]
-    return _warn("signing", f"{signers} not present (signed mode unavailable)")
+    if not signers.exists():
+        return _warn("signing", f"{signers} not present (signed mode unavailable)")
+    return _pass_fail("signing", True, f"{detail}, {signers}")[0]
 
 
 def check_hooks_installed():

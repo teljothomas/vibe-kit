@@ -148,3 +148,28 @@ supersede a prior decision.
 - 2026-07-27 — Phase 05: `tests/phase03/test_cli.py`'s not-implemented parametrize list
   dropped `["approve", "03"]` / `["reject", "03", "--reason", "no"]` — both now implemented,
   same pattern as Phase 04 removing `gate` from that list.
+- 2026-07-27 — Phase 06: "`vibe gate` refuses to advance in signed mode without a tag that
+  verifies" (phase-06.md Build line) is enforced in `cmd_approve`, not `cmd_gate` — `cmd_gate`
+  has never had authority to transition state to `approved` except in the `human_gate: off`
+  branch (Phase 05), so there is no "advance" path inside gate itself to refuse. Read as:
+  the overall gate→approve workflow refuses to reach `approved` in signed mode without a
+  verifying tag. Implemented as two checks in `cmd_approve`: a plain (unsigned) `vibe approve`
+  is refused with `GovernanceBlocked` when `governance.json`'s `human_gate` is `"signed"`;
+  and `--sign` itself raises before `_decide()` runs (so no approval file is written, no state
+  transition happens) if `signing.verify_tag()` doesn't confirm the tag it just created. `--sign`
+  remains usable in `on`/`off` mode too — it is a stricter option, not one gated by config.
+- 2026-07-27 — Phase 06: signing is scoped to `vibe approve --sign` only, per the Build line's
+  literal wording ("`vibe approve NN --sign` creates an annotated signed tag..."). `vibe reject`
+  stays `mode: "on"` unconditionally — rejecting doesn't assert a positive, non-repudiable
+  decision the way approving does, and phase-06.md never mentions reject.
+- 2026-07-27 — Phase 06: `tests/phase05/test_cli_approve.py::test_approve_sign_not_yet_supported`
+  removed — `--sign` is now implemented, so its "ships in Phase 06" stub assertion no longer
+  holds. Same pattern as Phase 04/05 dropping not-implemented assertions for the commands they
+  built; the real behavior (Misconfigured when signing isn't configured) is covered by
+  `tests/phase06/test_cli_approve_signed.py::test_approve_sign_without_signing_key_is_misconfigured`.
+- 2026-07-27 — Phase 06: `vibe/doctor.py::check_signing`'s signature is unchanged but its body
+  now also calls `signing.readiness()` before checking `signers_file` existence — Build line asks
+  for "the exact `git config` commands to fix a missing or misconfigured key," which the old
+  signers-file-only check never reported. `tests/phase03/test_doctor.py`'s existing WARN-signing
+  test still holds unmodified (a bare repo has neither `gpg.format` nor a signers file, so it
+  still WARNs) — no phase03 test needed updating.

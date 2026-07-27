@@ -1,9 +1,10 @@
 """Entry point for `python -m vibe`.
 
 Phase 03 wired the full argparse tree from docs/contracts/cli.md. Phase 04 implements
-`gate`. Phase 05 implements `approve`/`reject`. `status`, `doctor`, `gate`, `approve`, and
-`reject` are implemented; every other subcommand still exits 3 with "not implemented in
-this phase" rather than a traceback or a silent no-op.
+`gate`. Phase 05 implements `approve`/`reject`. Phase 06 implements `approve --sign`
+(signed mode). `status`, `doctor`, `gate`, `approve`, and `reject` are implemented;
+every other subcommand still exits 3 with "not implemented in this phase" rather than
+a traceback or a silent no-op.
 """
 import argparse
 import getpass
@@ -19,6 +20,7 @@ from . import doctor as doctor_mod
 from . import evidence as evidence_mod
 from . import gitutil
 from . import governance as governance_mod
+from . import signing as signing_mod
 from . import state as state_mod
 from .errors import GovernanceBlocked, Misconfigured, VibeError
 
@@ -201,25 +203,40 @@ def _require_gated(phase):
     return state
 
 
-def _decide(args, decision, reason):
+def _decide(args, decision, reason, mode="on", signature_ref=""):
     approvals_mod.require_human(i_am_human=args.i_am_human)
     state = _require_gated(args.phase)
     approval = approvals_mod.build(
         phase=args.phase, decision=decision, reviewer=_reviewer(args), reason=reason,
         at=_now(), head=gitutil.head_sha() or "uncommitted",
-        evidence_sha256=approvals_mod.compute_evidence_sha256(args.phase), mode="on",
+        evidence_sha256=approvals_mod.compute_evidence_sha256(args.phase), mode=mode,
+        signature_ref=signature_ref,
     )
     approvals_mod.write(approval, args.phase)
     return state, approval
 
 
 def cmd_approve(args):
+    config = governance_mod.load()
+    if config["human_gate"] == "signed" and not args.sign:
+        raise GovernanceBlocked("human_gate is 'signed' — use `vibe approve NN --sign`")
+
+    mode, signature_ref = "on", ""
     if args.sign:
-        raise Misconfigured("vibe approve --sign: signed mode ships in Phase 06")
-    state, approval = _decide(args, "approved", "")
+        approvals_mod.require_human(i_am_human=args.i_am_human)
+        _require_gated(args.phase)
+        head = gitutil.head_sha() or "uncommitted"
+        tag = signing_mod.sign_tag(args.phase, head)
+        ok, detail = signing_mod.verify_tag(args.phase, config["signers_file"])
+        if not ok:
+            raise GovernanceBlocked(f"signed tag {tag} does not verify: {detail}")
+        mode, signature_ref = "signed", tag
+
+    state, approval = _decide(args, "approved", "", mode=mode, signature_ref=signature_ref)
     state_mod.transition(state, "approved")
     state["log"][-1]["approved_by"] = approval["reviewer"]
     state["log"][-1]["approved_at"] = approval["at"]
+    state["log"][-1]["signature"] = signature_ref or None
     state_mod.save(state)
     print(f"approved phase-{args.phase}")
     return 0
