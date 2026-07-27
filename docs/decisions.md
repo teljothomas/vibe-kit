@@ -123,3 +123,28 @@ supersede a prior decision.
   vibe gate itself and written into the existing gate.output_line field instead of a new
   field; the tokens/context/efficiency blocks are deferred to a dedicated amendment when
   P14-P17 actually need them, rather than added speculatively now.
+
+- 2026-07-27 — Phase 05: `phase-05.md`'s Accept line ("with it off, behavior is identical
+  to P04") reads as unconditional but BUILD_PLAN.md §2.1 is explicit that `human_gate: off`
+  makes `gated` auto-advance to `approved` with `approved_by: "(gate:off)"` — a real state
+  change from P04, which never left `gated`. Resolved as: "identical to P04" describes the
+  one-command UX (run `vibe gate`, done — no separate approve step), not the literal status
+  string. `cmd_gate` now checks `governance.load()["human_gate"]` after transitioning to
+  `gated`: `off` auto-transitions to `approved`; `on`/`signed` stop at `gated`, unchanged
+  from P04. This flips the terminal status two existing P04 tests
+  (`tests/phase04/test_gate_cmd.py`) asserted on default config; updated in place to expect
+  `approved` rather than treated as a P05 regression.
+- 2026-07-27 — Phase 05: `approval.schema.json`'s `mode` enum (`on`/`signed`, no `off`)
+  settled the reading of `approvals.build()`'s `mode` field as *how the approval was
+  obtained* (file vs. signed), not a copy of the governance `human_gate` setting — an
+  approval record only ever exists when someone ran `vibe approve`/`reject`, which this
+  phase only supports in file mode. `--sign` is accepted by the parser (P03) but refused
+  with Misconfigured("...ships in Phase 06") rather than silently accepted or stubbed.
+- 2026-07-27 — Phase 05: human-presence detection in `vibe approve`/`vibe reject` is
+  unconditional (not gated by `human_gate`), matching the Build line's plain wording and
+  giving defense-in-depth alongside guard.py's Bash-level block on `vibe approve|reject`
+  (Phase 02) per invariant 2's "two independent layers." Cost is zero in `off` mode since
+  nothing calls approve/reject there.
+- 2026-07-27 — Phase 05: `tests/phase03/test_cli.py`'s not-implemented parametrize list
+  dropped `["approve", "03"]` / `["reject", "03", "--reason", "no"]` — both now implemented,
+  same pattern as Phase 04 removing `gate` from that list.

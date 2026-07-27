@@ -1,24 +1,29 @@
 """Entry point for `python -m vibe`.
 
 Phase 03 wired the full argparse tree from docs/contracts/cli.md. Phase 04 implements
-`gate`. `status`, `doctor`, and `gate` are implemented; every other subcommand still
-exits 3 with "not implemented in this phase" rather than a traceback or a silent no-op.
+`gate`. Phase 05 implements `approve`/`reject`. `status`, `doctor`, `gate`, `approve`, and
+`reject` are implemented; every other subcommand still exits 3 with "not implemented in
+this phase" rather than a traceback or a silent no-op.
 """
 import argparse
+import getpass
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
+from . import approvals as approvals_mod
 from . import doctor as doctor_mod
 from . import evidence as evidence_mod
 from . import gitutil
+from . import governance as governance_mod
 from . import state as state_mod
 from .errors import GovernanceBlocked, Misconfigured, VibeError
 
 NOT_IMPLEMENTED = {
-    "approve", "reject", "verify", "report", "hooks", "shims", "init",
+    "verify", "report", "hooks", "shims", "init",
 }
 
 GATE_SCRIPT = Path("scripts/gate")
@@ -45,10 +50,12 @@ def build_parser():
     p_approve.add_argument("phase")
     p_approve.add_argument("--sign", action="store_true")
     p_approve.add_argument("--as", dest="as_who")
+    p_approve.add_argument("--i-am-human", action="store_true", dest="i_am_human")
 
     p_reject = sub.add_parser("reject", help="human only")
     p_reject.add_argument("phase")
     p_reject.add_argument("--reason")
+    p_reject.add_argument("--i-am-human", action="store_true", dest="i_am_human")
 
     p_verify = sub.add_parser("verify", help="re-check signatures + evidence hashes")
     p_verify.add_argument("--phase")
@@ -169,9 +176,65 @@ def cmd_gate(args):
         })
         if proc.returncode == 0 and state["status"] == "in_progress":
             state_mod.transition(state, "gated")
+            if governance_mod.load()["human_gate"] == "off":
+                state_mod.transition(state, "approved")
+                state["log"][-1]["approved_by"] = "(gate:off)"
+                state["log"][-1]["approved_at"] = completed_at
         state_mod.save(state)
 
     return 0 if proc.returncode == 0 else 1
+
+
+def _reviewer(args):
+    return getattr(args, "as_who", None) or os.environ.get("USER") \
+        or os.environ.get("USERNAME") or getpass.getuser()
+
+
+def _require_gated(phase):
+    state = state_mod.load()
+    if state["phase"] != phase:
+        raise GovernanceBlocked(
+            f"phase {phase} is not the active phase (active: {state['phase']})"
+        )
+    if state["status"] != "gated":
+        raise GovernanceBlocked(f"phase {phase} is {state['status']!r}, not 'gated'")
+    return state
+
+
+def _decide(args, decision, reason):
+    approvals_mod.require_human(i_am_human=args.i_am_human)
+    state = _require_gated(args.phase)
+    approval = approvals_mod.build(
+        phase=args.phase, decision=decision, reviewer=_reviewer(args), reason=reason,
+        at=_now(), head=gitutil.head_sha() or "uncommitted",
+        evidence_sha256=approvals_mod.compute_evidence_sha256(args.phase), mode="on",
+    )
+    approvals_mod.write(approval, args.phase)
+    return state, approval
+
+
+def cmd_approve(args):
+    if args.sign:
+        raise Misconfigured("vibe approve --sign: signed mode ships in Phase 06")
+    state, approval = _decide(args, "approved", "")
+    state_mod.transition(state, "approved")
+    state["log"][-1]["approved_by"] = approval["reviewer"]
+    state["log"][-1]["approved_at"] = approval["at"]
+    state_mod.save(state)
+    print(f"approved phase-{args.phase}")
+    return 0
+
+
+def cmd_reject(args):
+    if not args.reason:
+        raise Misconfigured("vibe reject: --reason is required")
+    state, approval = _decide(args, "rejected", args.reason)
+    state_mod.transition(state, "rejected")
+    state_mod.transition(state, "in_progress")
+    state["log"][-1]["gate"] += f" [rejected: {args.reason}]"
+    state_mod.save(state)
+    print(f"rejected phase-{args.phase}: {args.reason}")
+    return 0
 
 
 def main(argv=None):
@@ -198,6 +261,10 @@ def main(argv=None):
             return cmd_doctor()
         if command == "gate":
             return cmd_gate(args)
+        if command == "approve":
+            return cmd_approve(args)
+        if command == "reject":
+            return cmd_reject(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code

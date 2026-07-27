@@ -62,6 +62,21 @@ The kit pays for itself when sessions outnumber your memory of what happened in 
 
 ---
 
+## Human gate
+
+`docs/governance.json`'s `human_gate` switch: `off` (default) → `on` (approval file) →
+`signed` (verified git signature, Phase 06). In `on` mode, `vibe approve`/`vibe reject`
+refuse when common agent/IDE environment markers (`CLAUDECODE`, `CLAUDE_*`, `CURSOR_*`,
+`AIDER_*`, `REPL_*`) are set or stdin isn't a TTY, overridable only with `--i-am-human`
+plus a typed confirmation.
+
+This is best-effort, not a guarantee — environment markers are a speed bump an agent
+could unset, and detection is heuristic. It stops accidents, not a determined bypass.
+`signed` mode (Phase 06), which binds the approval to a verified git signature, is the
+actual guarantee.
+
+---
+
 ## Install
 
 ```bash

@@ -45,7 +45,8 @@ def write_gate_stub(root, outcome="pass"):
     (root / "scripts" / "gate").write_text("import sys\n" + body)
 
 
-def test_gate_pass_advances_in_progress_to_gated(tmp_path, monkeypatch, capsys):
+def test_gate_pass_advances_in_progress_to_approved_when_gate_off(tmp_path, monkeypatch, capsys):
+    # human_gate defaults to "off" (no docs/governance.json) — Phase 05: gated auto-advances.
     root = make_repo(tmp_path, phase="04", status="in_progress", build_line="a.txt")
     write_gate_stub(root, outcome="pass")
     (root / "a.txt").write_text("seed\nmore\n")
@@ -55,8 +56,9 @@ def test_gate_pass_advances_in_progress_to_gated(tmp_path, monkeypatch, capsys):
 
     assert code == 0
     state = json.loads((root / "docs" / "state.json").read_text())
-    assert state["status"] == "gated"
+    assert state["status"] == "approved"
     assert state["log"][-1]["gate"] == "PASS phase-stub 1/1"
+    assert state["log"][-1]["approved_by"] == "(gate:off)"
     assert state["active_deviations"] == []
     assert "PASS phase-stub 1/1" in capsys.readouterr().out
 
@@ -82,7 +84,7 @@ def test_gate_bumps_not_started_to_in_progress_before_running(tmp_path, monkeypa
     cli.main(["gate", "--phase", "04"])
 
     state = json.loads((root / "docs" / "state.json").read_text())
-    assert state["status"] == "gated"
+    assert state["status"] == "approved"
 
 
 def test_gate_blocked_by_pending_amendment(tmp_path, monkeypatch, capsys):
