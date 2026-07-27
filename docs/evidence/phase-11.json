@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "phase": "11",
+  "started_at": "2026-07-27T14:26:01Z",
+  "completed_at": "2026-07-27T14:26:02Z",
+  "agent": {
+    "client": "unknown",
+    "model": "unknown",
+    "source": "unmeasured"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 11",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-11 1/1"
+  },
+  "diff": {
+    "base": "060f12e",
+    "head": "uncommitted",
+    "files_changed": 4,
+    "insertions": 37,
+    "deletions": 30,
+    "files": [
+      "plugins/vibe-kit/skills/next/SKILL.md",
+      "plugins/vibe-kit/skills/vibe-init/SKILL.md",
+      "scripts/gate",
+      "vibe/cli.py"
+    ]
+  },
+  "declared_build": [
+    "SKILL.md",
+    "next/SKILL.md",
+    "resident_limits.skill",
+    "skills/approve/SKILL.md",
+    "vibe-init/SKILL.md"
+  ],
+  "deviations": [
+    "plugins/vibe-kit/skills/next/SKILL.md",
+    "plugins/vibe-kit/skills/vibe-init/SKILL.md",
+    "scripts/gate",
+    "vibe/cli.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

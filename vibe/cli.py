@@ -26,10 +26,11 @@ from . import gitutil
 from . import governance as governance_mod
 from . import signing as signing_mod
 from . import state as state_mod
+from . import init as init_mod
 from .errors import GovernanceBlocked, Misconfigured, VibeError
 
 NOT_IMPLEMENTED = {
-    "verify", "report", "init",
+    "verify", "report",
 }
 
 GATE_SCRIPT = Path("scripts/gate")
@@ -79,7 +80,11 @@ def build_parser():
     p_shims.add_argument("--check", action="store_true", help="exit 1 if a shim has drifted from AGENTS.md")
 
     sub.add_parser("doctor", help="verify the whole install")
-    sub.add_parser("init", help="scaffold (invoked by the vibe-init skill)")
+    
+    p_init = sub.add_parser("init", help="scaffold (invoked by the vibe-init skill)")
+    p_init.add_argument("--template-dir", required=False, help="path to template directory")
+    p_init.add_argument("--human-approval", choices=("off", "on", "signed"), default="off")
+    p_init.add_argument("--token-budget", choices=("off", "advisory", "enforced"), default="advisory")
 
     return parser
 
@@ -312,6 +317,8 @@ def main(argv=None):
             return cmd_hooks(args)
         if command == "shims":
             return shims_mod.run(args)
+        if command == "init":
+            return init_mod.run(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code
