@@ -21,6 +21,7 @@ from . import evidence as evidence_mod
 from . import githooks as githooks_mod
 from . import policy as policy_mod
 from . import secrets as secrets_mod
+from . import shims as shims_mod
 from . import gitutil
 from . import governance as governance_mod
 from . import signing as signing_mod
@@ -28,7 +29,7 @@ from . import state as state_mod
 from .errors import GovernanceBlocked, Misconfigured, VibeError
 
 NOT_IMPLEMENTED = {
-    "verify", "report", "shims", "init",
+    "verify", "report", "init",
 }
 
 GATE_SCRIPT = Path("scripts/gate")
@@ -75,7 +76,7 @@ def build_parser():
     p_hooks.add_argument("action", choices=("install", "uninstall"))
 
     p_shims = sub.add_parser("shims", help="generate per-tool config")
-    p_shims.add_argument("--tools")
+    p_shims.add_argument("--check", action="store_true", help="exit 1 if a shim has drifted from AGENTS.md")
 
     sub.add_parser("doctor", help="verify the whole install")
     sub.add_parser("init", help="scaffold (invoked by the vibe-init skill)")
@@ -309,6 +310,8 @@ def main(argv=None):
             return cmd_reject(args)
         if command == "hooks":
             return cmd_hooks(args)
+        if command == "shims":
+            return shims_mod.run(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code

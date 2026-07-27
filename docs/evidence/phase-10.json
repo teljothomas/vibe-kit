@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "phase": "10",
+  "started_at": "2026-07-27T14:13:37Z",
+  "completed_at": "2026-07-27T14:13:38Z",
+  "agent": {
+    "client": "unknown",
+    "model": "unknown",
+    "source": "unmeasured"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 10",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-10 1/1"
+  },
+  "diff": {
+    "base": "2b744c6",
+    "head": "uncommitted",
+    "files_changed": 3,
+    "insertions": 10,
+    "deletions": 4,
+    "files": [
+      "docs/state.json",
+      "scripts/gate",
+      "vibe/cli.py"
+    ]
+  },
+  "declared_build": [
+    "AGENTS.md",
+    "CONVENTIONS.md",
+    "aider.conf.yml",
+    "continue/rules.md",
+    "cursor/rules/session.mdc",
+    "github/copilot-instructions.md",
+    "resident_limits.agents",
+    "vibe/shims.py"
+  ],
+  "deviations": [
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/cli.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

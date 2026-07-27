@@ -1,5 +1,5 @@
 {
-  "phase": "09",
+  "phase": "10",
   "status": "approved",
   "log": [
     {
@@ -16,13 +16,26 @@
       "approved_by": "(gate:off)",
       "approved_at": "2026-07-27T14:07:04Z",
       "signature": null
+    },
+    {
+      "phase": "10",
+      "gate": "PASS phase-10 1/1",
+      "deviations": [
+        "docs/state.json",
+        "scripts/gate",
+        "vibe/cli.py"
+      ],
+      "commit": "2b744c6",
+      "evidence": "docs/evidence/phase-10.json",
+      "approved_by": "(gate:off)",
+      "approved_at": "2026-07-27T14:13:38Z",
+      "signature": null
     }
   ],
   "active_deviations": [
     "docs/state.json",
     "scripts/gate",
-    "vibe/cli.py",
-    "vibe/doctor.py"
+    "vibe/cli.py"
   ],
   "resolved_deviations": [],
   "next": "run phase 00",
