@@ -7,11 +7,34 @@
 Prints exactly one line. Does not write docs/state.json or check for a pending
 amendment — `vibe gate` owns both once it exists (Phase 04).
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# §2.6: the one line must be actionable. Under `pytest -q` the first non-empty line is the
+# progress line (`..F..`) and the first FAIL-matching line is the `=== FAILURES ===` banner —
+# both cost a re-run to learn nothing. Prefer, in order: pytest's short-summary line (names
+# the test and the reason), the assertion detail, then any signal line. Same rule `vibe gate`
+# formalizes as failure_excerpt in Phase 04.
+SUMMARY = re.compile(r"^(FAILED|ERROR)\s+\S")
+DETAIL = re.compile(r"^E\s+\S")
+EXCEPTION = re.compile(r"^[\w.]*(Error|Exception):")
+SIGNAL = re.compile(r"FAIL|ERROR|assert|Traceback", re.IGNORECASE)
+BANNER = re.compile(r"^[=\-_]{3,}.*[=\-_]{3,}$|^[=\-_~*+#\s]*$")
+
+
+def excerpt(text):
+    """The single most actionable line of a failed command's output, capped at 160 chars."""
+    lines = [line.strip() for line in text.splitlines()
+             if line.strip() and not BANNER.match(line.strip())]
+    for pattern in (SUMMARY, DETAIL, EXCEPTION, SIGNAL):
+        hit = next((line for line in lines if pattern.search(line)), None)
+        if hit:
+            return hit[:160]
+    return (lines[0] if lines else "no output")[:160]
 
 CHECKS = {
     "quick": [
@@ -36,11 +59,7 @@ CHECKS = {
 def run(cmd):
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if result.returncode != 0:
-        first = next(
-            (line for line in (result.stdout + result.stderr).splitlines() if line.strip()),
-            "no output",
-        )
-        return first[:160]
+        return excerpt(result.stdout + result.stderr)
     return None
 
 

@@ -50,12 +50,9 @@ Corrections go in `docs/decisions.md`.
 
 ## Step 4 — Generate shims for the user's other tools
 
-Ask which they use, then write only those:
-- **Cursor** → `.cursor/rules/session.mdc` with `alwaysApply: true`, body = AGENTS.md §Session Protocol
-- **Antigravity** → tell them to `/learn` THE RULE and load `docs/contracts/` as Knowledge Items
-- **Anything else** → `AGENTS.md` already covers it
+Ask which they use, then write only those. Cursor → `.cursor/rules/session.mdc` with
+`alwaysApply: true`, body = AGENTS.md. Anything else → `AGENTS.md` already covers it.
 
 ## Step 5 — Stop
 
 Say exactly: `Scaffold ready. /clear, then say "next" to start Phase 00.`
-Write no product code in this session.

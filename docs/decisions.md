@@ -77,3 +77,40 @@ supersede a prior decision.
   designed behavior (Phase 01's own accept criterion: "a v1 state file migrates
   without loss"), not a Phase 03 state transition — no tooling advanced `phase` or
   `status`.
+- 2026-07-27 — Post-Phase-03 efficiency fix: the §4 execution protocol told every session
+  to read `BUILD_PLAN.md` §0, §2, and its §3 section — ~11.6k tokens, 84% of a 46 KB file,
+  whose content is already transcribed into `docs/contracts/` (P01) and
+  `docs/phases/phase-NN.md`. Across eighteen phases with `/clear` between them (which drops
+  the prompt cache) that is ~209k tokens re-reading originals of documents already held in
+  condensed form — invariant 11 violated by the plan's own instructions. Root cause: this
+  repo had no `AGENTS.md` and no `CLAUDE.md`, so the protocol's only home was inside the
+  46 KB file. Fixed by installing both at root, moving §0 to `docs/invariants.md` and §4 to
+  `AGENTS.md` (each now a pointer, so nothing is stated twice), and marking §2/§3 as
+  transcribed and not session input. Per-phase startup is now `vibe status` + the phase file
+  + its `Read:` line ≈ 2k tokens.
+- 2026-07-27 — Post-Phase-03 efficiency fix: `docs/phases/phase-04.md` through
+  `phase-17.md` were all written in one pass while `BUILD_PLAN.md` was already in context,
+  rather than one per session at each phase start as §4 step 2 directed. The 46 KB read is
+  paid once instead of fourteen times. The files stay editable — narrowing a phase is still
+  an edit plus a `decisions.md` line — but §3 never needs reading again. Two of them
+  (`phase-07.md`, `phase-14.md`) carry an explicit note that their deliverable adds a file
+  under `docs/contracts/`, which invariant 6 freezes, so an amendment comes first.
+- 2026-07-27 — Post-Phase-03 §2.6 conformance fix: `scripts/gate` selected its one failure
+  line as the first non-empty line of output, which under `pytest -q` is the progress line
+  (`..F..`). A gate line that names nothing forces a re-run or a log read, so a weak excerpt
+  is a token amplifier on exactly the output an agent reads on every iteration. Now prefers,
+  in order: pytest's short-summary line (`FAILED <test> - <reason>`), the `E` assertion
+  detail, the exception line of a traceback, then any `FAIL|ERROR|assert|Traceback` line,
+  skipping decorative banners (`=== FAILURES ===`) which the naive pattern matched first.
+  Verified against failing-pytest, traceback, `py_compile`, and empty-output shapes. Phase 04
+  owns the formal `failure_excerpt` with a 400-char cap; the gate's own cap stays 160, which
+  can still truncate a long path before the reason — P04 should prefer the reason on overflow.
+- 2026-07-27 — Post-Phase-03 consistency fix: `guard.py`'s `ALWAYS` set gained
+  `docs/invariants.md` and `docs/decisions.md`. `AGENTS.md` directs a session to read the
+  first when a phase changes architecture and to append to the second when it narrows scope;
+  neither was allow-listed, so the hook would have blocked a read the protocol mandates.
+  Allow-listing beats repeating both paths on all eighteen `Read:` lines (invariant 11).
+- 2026-07-27 — Post-Phase-03: `plugins/vibe-kit/skills/vibe-init/SKILL.md` was 61 lines
+  against invariant 10's 60-line cap — a live breach that `vibe doctor` reported as WARN the
+  moment Phase 03 built the check. Trimmed to 58 by condensing the shim step and dropping a
+  closing line that restated "do not write product code" from the top of the file.

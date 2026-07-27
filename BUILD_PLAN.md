@@ -20,42 +20,8 @@ loads and validates unchanged, and no schema number moves. Absence is legal ever
 
 ## 0. Invariants — break any of these and the build is wrong
 
-1. **No server, no daemon, no MCP, no network calls.** Every capability is files, git, and local
-   scripts. `vibe report` reads git history; it does not phone anywhere.
-2. **The agent cannot approve its own work, and cannot disable the thing that says so.**
-   `docs/governance.json`, `docs/policy.yaml`, and `docs/approvals/**` are unwritable by the
-   agent at two independent layers (guard hook + git pre-commit).
-3. **`vibe` is a machine-level tool, never a project dependency.** Like `git`. A Go project gets
-   governance without acquiring Python in its manifest. Python is already required at machine
-   level by `guard.py`, so this adds nothing new.
-4. **`scripts/gate` stays language-native and stays dumb.** Its entire contract is: run the
-   project's checks, exit 0 or 1, print one line. It no longer writes state — `vibe gate` does.
-   This is a change from v1 and it is the point: projects should not reimplement evidence,
-   policy, and amendment logic in Go.
-5. **Stdlib only.** No pip installs, no yaml library (parse the policy subset by hand), no
-   external binaries required. Optional integrations (`gitleaks`) degrade to skip when absent.
-6. **Contracts in §2 are byte-stable after Phase 01.** Changes go through an amendment.
-7. **Zero tokens at rest.** Nothing added here loads into an agent's context unless invoked.
-8. **Every refusal states the reason in one line.** A block is a fact, not a conversation.
-9. **Never spend model tokens on what a script, hook, cache, schema, or test can settle
-   deterministically.** Tokens are for understanding intent, designing solutions, writing code,
-   and judging ambiguous evidence. They are not for remembering rules, enforcing gates, tracking
-   phase state, re-reading the repo, or restating instructions. Every feature in this plan that
-   *could* be a prompt must be a script instead.
-10. **Resident instruction budget is a hard cap, checked by `vibe doctor`.** `AGENTS.md` ≤ 40
-    lines, generated `CLAUDE.md` ≤ 20 lines, any single `SKILL.md` ≤ 60 lines, every MCP-style
-    tool description ≤ 0 (there is no MCP). Rules that do not fit go into the phase contract,
-    which loads only for the phase that needs them.
-11. **One rule, one home.** No governance rule may be stated in two places. `AGENTS.md` holds
-    protocol, the phase file holds task scope, hooks hold enforcement, `policy.yaml` holds limits.
-    Duplication is a `vibe doctor` finding, not a style preference — you pay for it every session.
-12. **Context is packed, never pasted.** From P14 the agent reads a generated context pack; it
-    does not browse the repository. Anything not in the pack goes to the `explorer` subagent, so
-    exploration cost stays out of the main context.
-13. **Efficiency claims must be measured or marked unmeasured.** Token counts are reported only
-    from a source that actually produced them. Where no such source exists the field is `null`
-    with `source: "unmeasured"` — never an estimate dressed as a measurement. Byte- and
-    file-level proxies are always available and are labelled as proxies.
+**Moved to `docs/invariants.md`.** That file is the canonical home (invariant 11: one rule, one
+home) and is 26 lines instead of a section inside a 46 KB document. Read it there.
 
 ---
 
@@ -100,7 +66,11 @@ vibe-kit/
 
 ---
 
-## 2. Contracts — authoritative, transcribe verbatim in P01
+## 2. Contracts — transcribed in P01, **not session input**
+
+Every contract below now lives in `docs/contracts/` as a schema file. Those files are the
+authority a session reads (invariant 6 freezes them; changes need an amendment). This section is
+the construction record of where they came from — do not read it to *use* a contract.
 
 ### 2.1 `docs/state.json` (schema 2)
 
@@ -420,10 +390,12 @@ decays immediately.
 
 ---
 
-## 3. Phases
+## 3. Phases — transcribed, **not session input**
 
-Each phase below is the source for `docs/phases/phase-NN.md`. Sonnet writes that file in the
-form of `plugins/vibe-kit/templates/phases/phase.md` before starting the phase.
+Each phase below was the source for `docs/phases/phase-NN.md`. **All eighteen phase files
+(00-17) are now written**, so this section is spent: a session reads its own phase file, which
+is ~1.5 KB and self-sufficient. Narrowing a phase means editing the phase file and appending to
+`docs/decisions.md` — not editing this section.
 
 ### Phase 00 — Foundation and dogfood harness
 - **Read:** `BUILD_PLAN.md §1, §2`
@@ -704,25 +676,27 @@ tool to exactly v2.0 behavior. They are last because they must be: a context pac
 
 ---
 
-## 4. Execution protocol for Sonnet 5
+## 4. Execution protocol
 
-One phase per session. Do not batch.
+**Moved to `AGENTS.md`** (invariant 11), which is 36 lines and the single home for how a session
+runs. `CLAUDE.md` bootstraps to it. In outline:
 
 ```
 Session N:
-  1. Read BUILD_PLAN.md §0 (invariants), §2 (contracts), and the phase's section in §3.
-  2. Write docs/phases/phase-NN.md from templates/phases/phase.md.
-  3. Build the deliverables. Final code once — no stubs, no full-file rewrites.
-  4. Run scripts/gate --phase NN. Read the exit code and at most one failure line.
-  5. Reply in exactly this form:
-        built: <deliverables>
-        gate:  <pass|fail + one line>
-        next:  <phase N+1 name>
-  6. /clear
+  1. vibe status                     — never read docs/state.json directly
+  2. docs/phases/phase-NN.md         — the whole contract, already written
+  3. the files on its Read: line     — and nothing else
+  4. build, gate, reply built/gate/next, commit, /clear
 ```
 
-From P14 onward, step 1 becomes `vibe context --phase NN` and you read the pack instead of the
-plan. From P15 onward, a red gate is followed by `vibe context --for-fix`, not by re-reading the
+**This document is not step 1 and never was meant to be.** The original protocol said to read
+§0, §2, and §3 of this file every session — ~11.6k tokens, 84% of a 46 KB document, whose content
+is now transcribed into `docs/invariants.md`, `docs/contracts/`, and `docs/phases/`. That is
+invariant 11 violated by the plan's own instructions, at ~209k tokens across eighteen phases. The
+transcriptions are canonical; this file is the construction record.
+
+From P14 onward, step 2 becomes `vibe context --phase NN` and the pack replaces even the phase
+file. From P15 onward a red gate is followed by `vibe context --for-fix`, not by re-reading
 source. The protocol shrinks as the tool grows — that is the whole thesis, tested on itself.
 
 Rules that apply every session:

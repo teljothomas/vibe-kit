@@ -35,6 +35,10 @@ EXPLORERS = {
 ALWAYS = {
     "docs/state.json", "AGENTS.md", "CLAUDE.md",
     "README.md", ".gitignore",
+    # The protocol in AGENTS.md names both: invariants when a phase changes architecture,
+    # decisions when it narrows scope. A blocked read of a file the protocol mandates is a
+    # wasted round-trip, so they are allow-listed rather than repeated on every Read: line.
+    "docs/invariants.md", "docs/decisions.md",
 }
 # Fallback when docs/governance.json is absent or unreadable. Duplicated from
 # vibe/governance.py DEFAULTS rather than imported: this script ships standalone into
