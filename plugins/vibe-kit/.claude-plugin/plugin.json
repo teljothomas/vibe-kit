@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "vibe-kit",
+  "displayName": "Vibe Kit",
+  "description": "Spec-first build discipline. Refuses to write code in an un-scaffolded repo, runs a 6-question prerequisite interview, then enforces read-scope and gates with hooks.",
+  "author": { "name": "Jack" },
+  "license": "MIT",
+  "keywords": ["workflow", "spec-first", "token-discipline"]
+}

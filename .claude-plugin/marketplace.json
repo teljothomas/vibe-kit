@@ -1,0 +1,13 @@
+{
+  "name": "vibe-kit-marketplace",
+  "owner": { "name": "Jack" },
+  "plugins": [
+    {
+      "name": "vibe-kit",
+      "source": "./plugins/vibe-kit",
+      "description": "Spec-first build discipline: prerequisite interview, phase scaffold, read-scope guard, gate enforcement, explorer quarantine.",
+      "category": "workflow",
+      "tags": ["workflow", "tokens", "spec-first"]
+    }
+  ]
+}
