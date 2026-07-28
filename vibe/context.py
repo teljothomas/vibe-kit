@@ -9,7 +9,9 @@ and contract summaries, never raw source; (6) docs/risks.md rows naming a select
 Overflow past pack_max_bytes drops sections in reverse priority (6 -> 1); a phase that still
 doesn't fit with nothing but its own contract is a phase that should be split.
 """
+import ast
 import fnmatch
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -26,6 +28,7 @@ PHASES_DIR = Path("docs/phases")
 TESTS_DIR = Path("tests")
 RISKS_PATH = Path("docs/risks.md")
 SLICE_MAX_LINES = 150
+PACK_LOCK_PATH = Path("docs/cache/pack.lock")
 
 _PRIORITY_NAMES = {1: "read", 2: "build", 3: "tests", 4: "imports", 5: "cache", 6: "risks"}
 _SPLIT_RE = re.compile(r"[,\s]+")
@@ -82,6 +85,81 @@ def _read_capped(path, max_lines=SLICE_MAX_LINES):
         return text, False
     omitted = len(lines) - max_lines
     return "\n".join(lines[:max_lines]) + f"\n... ({omitted} more lines omitted — sliced)", True
+
+
+def _sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _whole_entry(path, text):
+    return {"path": path, "kind": "whole", "sha256": _sha256(text), "ranges": [[1, len(text.splitlines())]]}
+
+
+def _capped_entry(path, content, capped):
+    end = SLICE_MAX_LINES if capped else len(content.splitlines())
+    return {"path": path, "kind": "capped", "sha256": _sha256(content), "ranges": [[1, end]]}
+
+
+def _symbol_ranges(text, symbols):
+    """[[start_line, end_line], ...] (1-indexed, inclusive) for each requested top-level
+    def/class or Class.method in `text`, sorted — mirrors slice_mod.slice_python's own
+    selection so a pack.lock range describes exactly what landed in the pack."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    bare = {s for s in symbols if "." not in s}
+    by_class = {}
+    for s in symbols:
+        if "." in s:
+            cls, _, meth = s.partition(".")
+            by_class.setdefault(cls, set()).add(meth)
+    ranges = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in bare:
+            ranges.append([node.lineno, node.end_lineno])
+        elif isinstance(node, ast.ClassDef):
+            if node.name in bare:
+                ranges.append([node.lineno, node.end_lineno])
+            elif node.name in by_class:
+                wanted = by_class[node.name]
+                for m in node.body:
+                    if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name in wanted:
+                        ranges.append([m.lineno, m.end_lineno])
+    return sorted(ranges)
+
+
+def _sliced_entry(path, text, symbols, sliced_text):
+    ranges = _symbol_ranges(text, symbols) or [[1, len(text.splitlines())]]
+    return {
+        "path": path, "kind": "sliced", "symbols": sorted(symbols),
+        "sha256": _sha256(sliced_text), "ranges": ranges,
+    }
+
+
+def _merkle_root(hashes):
+    """Pairwise sha256 up the tree; an odd trailing hash is promoted unchanged, not
+    duplicated (BUILD_PLAN.md P20)."""
+    if not hashes:
+        return _sha256("")
+    level = list(hashes)
+    while len(level) > 1:
+        nxt = []
+        for i in range(0, len(level), 2):
+            if i + 1 < len(level):
+                nxt.append(_sha256(level[i] + level[i + 1]))
+            else:
+                nxt.append(level[i])
+        level = nxt
+    return level[0]
+
+
+def _write_pack_lock(entries):
+    entries = sorted(entries, key=lambda e: e["path"])
+    lock = {"schema": 1, "entries": entries, "merkle_root": _merkle_root([e["sha256"] for e in entries])}
+    PACK_LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PACK_LOCK_PATH.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+    return lock
 
 
 def _find_test_files(phase, build_targets, exclude):
@@ -225,9 +303,12 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
 
     risk_rows = _matching_risks(already)
 
-    read_blocks = [_fence(p, t) for p in read_files if (t := _read_text(p)) is not None]
+    read_texts = {p: t for p in read_files if (t := _read_text(p)) is not None}
+    read_blocks = [_fence(p, t) for p, t in read_texts.items()]
+    read_entries = [_whole_entry(p, t) for p, t in read_texts.items()]
 
     build_blocks = []
+    build_lock_entries = []
     for path_str, status in build_entries:
         if status == "new":
             build_blocks.append(f"### {path_str} (new — not yet created)\n")
@@ -235,10 +316,14 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
             content, sliced = _read_capped(path_str)
             if content is not None:
                 build_blocks.append(_fence(f"{path_str}{' (sliced)' if sliced else ''}", content))
+                build_lock_entries.append(_capped_entry(path_str, content, sliced))
 
-    test_blocks = [_fence(p, t) for p in test_files if (t := _read_text(p)) is not None]
+    test_texts = {p: t for p in test_files if (t := _read_text(p)) is not None}
+    test_blocks = [_fence(p, t) for p, t in test_texts.items()]
+    test_entries = [_whole_entry(p, t) for p, t in test_texts.items()]
 
     import_blocks = []
+    import_entries = []
     for p in import_files:
         text = _read_text(p)
         if text is None:
@@ -246,8 +331,10 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         sliced, ok, reason = slice_mod.slice_file(p, text, import_targets[p])
         if ok:
             import_blocks.append(_fence(f"{p} (sliced)", sliced))
+            import_entries.append(_sliced_entry(p, text, import_targets[p], sliced))
         else:
             import_blocks.append(_fence(f"{p} (whole file — {reason})", text))
+            import_entries.append(_whole_entry(p, text))
 
     risk_blocks = ["\n".join(f"- {row}" for row in risk_rows) + "\n"] if risk_rows else []
 
@@ -296,10 +383,14 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"phase-{phase}.context.md"
     out_path.write_text(full, encoding="utf-8")
+
+    lock_groups = {1: read_entries, 2: build_lock_entries, 3: test_entries, 4: import_entries}
+    lock = _write_pack_lock(e for priority, group in lock_groups.items() if priority in included for e in group)
+
     return {
         "ok": True, "message": f"{out_path} ({size} bytes)", "path": str(out_path),
         "size_bytes": size, "dropped": [_PRIORITY_NAMES[p] for p in dropped],
-        "stale_cache": sorted(stale_names),
+        "stale_cache": sorted(stale_names), "pack_lock_root": lock["merkle_root"],
     }
 
 

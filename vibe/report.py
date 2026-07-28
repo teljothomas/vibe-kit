@@ -12,10 +12,12 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import context as context_mod
 from . import efficiency as efficiency_mod
 from . import gitutil
 from . import governance as governance_mod
 from . import signing as signing_mod
+from . import slice as slice_mod
 from . import state as state_mod
 from .errors import Misconfigured
 
@@ -23,6 +25,7 @@ SCHEMA = 1
 PHASES_DIR = Path("docs/phases")
 EVIDENCE_DIR = Path("docs/evidence")
 APPROVALS_DIR = Path("docs/approvals")
+PACK_LOCK_PATH = Path("docs/cache/pack.lock")
 
 _PHASE_FILE_RE = re.compile(r"^phase-(\d{2})\.md$")
 
@@ -282,6 +285,32 @@ def run_report(args):
     return 0
 
 
+def verify_pack():
+    """(status, detail) or None when there is no docs/cache/pack.lock to check. Recomputes
+    every entry's hash the same way `vibe context` computed it (P20); the first mismatch
+    (or missing file) is the reported drift. status is 'ok' (detail: root8) or 'drift'
+    (detail: the drifted path)."""
+    lock = _read_json(PACK_LOCK_PATH)
+    if not lock:
+        return None
+    for entry in lock.get("entries", []):
+        path = Path(entry["path"])
+        if not path.is_file():
+            return "drift", entry["path"]
+        text = path.read_text(encoding="utf-8")
+        kind = entry.get("kind", "whole")
+        if kind == "capped":
+            content, _ = context_mod._read_capped(entry["path"])
+        elif kind == "sliced":
+            sliced, ok, _ = slice_mod.slice_file(entry["path"], text, set(entry.get("symbols", [])))
+            content = sliced if ok else text
+        else:
+            content = text
+        if content is None or hashlib.sha256(content.encode("utf-8")).hexdigest() != entry["sha256"]:
+            return "drift", entry["path"]
+    return "ok", lock.get("merkle_root", "")[:8]
+
+
 def run_verify(args):
     results = verify_report(args.phase)
     tampered = False
@@ -290,4 +319,15 @@ def run_verify(args):
         print(f"phase-{phase}: {status} — {detail}")
         if status == "tampered":
             tampered = True
-    return 1 if tampered else 0
+
+    pack_result = verify_pack()
+    pack_drifted = False
+    if pack_result:
+        status, detail = pack_result
+        if status == "ok":
+            print(f"PACK-OK {detail}")
+        else:
+            print(f"PACK-DRIFT {detail}")
+            pack_drifted = True
+
+    return 1 if (tampered or pack_drifted) else 0

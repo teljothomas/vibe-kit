@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "phase": "20",
+  "started_at": "2026-07-28T10:52:27Z",
+  "completed_at": "2026-07-28T10:52:35Z",
+  "agent": {
+    "client": "claude-code",
+    "model": "unknown",
+    "source": "claude-code-transcript"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 20",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "G-PASS phase-20"
+  },
+  "diff": {
+    "base": "beaed59",
+    "head": "uncommitted",
+    "files_changed": 6,
+    "insertions": 182,
+    "deletions": 8,
+    "files": [
+      "docs/decisions.md",
+      "docs/state.json",
+      "scripts/gate",
+      "vibe/cli.py",
+      "vibe/context.py",
+      "vibe/report.py"
+    ]
+  },
+  "declared_build": [
+    "docs/cache/pack.lock",
+    "docs/evidence/phase-NN.efficiency.json",
+    "pack.lock"
+  ],
+  "deviations": [
+    "docs/decisions.md",
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/cli.py",
+    "vibe/context.py",
+    "vibe/report.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

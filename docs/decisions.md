@@ -378,3 +378,23 @@ supersede a prior decision.
   grammars are enforced by the code that emits the lines (`scripts/gate`, `vibe/state.py`),
   so freezing the doc would add ceremony without adding integrity. If it later stabilizes
   into a real contract, that promotion is the amendment.
+- 2026-07-28 — Phase 20: `vibe/report.py` (outside the `Read:` line — `vibe/context.py,
+  vibe/evidence.py, vibe/cli.py`) gained `verify_pack()` plus the `PACK-OK`/`PACK-DRIFT`
+  line in `run_verify` — required because `vibe verify` is implemented in `report.py`, not
+  `cli.py`. Same acknowledgment as the Phase 14/15/16/17 process notes above, and the same
+  literal-token-mismatch reasoning as the Phase 17 entry: `declared_build_files()` never
+  matches `vibe/context.py`/`vibe/cli.py`/`vibe/report.py` as deviations-exempt because the
+  Build line describes behavior ("`vibe context` additionally writes...", "`vibe verify`
+  gains a pack check") rather than naming the module paths that implement it. Line-range
+  computation for symbol-sliced imports (`_symbol_ranges`) is a private helper local to
+  `context.py`, mirroring `slice.py::slice_python`'s own node-selection instead of extending
+  `slice.py`'s public surface — it only needs node line spans, not sliced text, so it has no
+  caller outside pack.lock construction.
+- 2026-07-28 — Phase 20: each pack.lock entry carries a `kind` (`whole`/`capped`/`sliced`)
+  and, for `sliced`, the `symbols` used — fields beyond the phase file's literal
+  `{path, sha256, slice ranges}` wording. `vibe verify`'s pack check recomputes each entry
+  by re-running the same production path that built it (`_read_capped` for `capped`,
+  `slice_mod.slice_file` with the recorded symbols for `sliced`) rather than reconstructing
+  bytes from line ranges alone, so the lock's hash is always exactly "the bytes actually
+  used" the pack embedded, not an approximation of it. `ranges` is kept as descriptive
+  metadata (and is what `symbol_ranges()` computes) rather than the verification mechanism.

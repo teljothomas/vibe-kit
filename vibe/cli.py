@@ -7,6 +7,7 @@ implemented except whatever a future phase still owns.
 """
 import argparse
 import getpass
+import json
 import os
 import subprocess
 import sys
@@ -112,6 +113,21 @@ def build_parser():
     p_route.add_argument("stage", choices=router_mod.STAGES)
 
     return parser
+
+
+PACK_LOCK_PATH = Path("docs/cache/pack.lock")
+
+
+def _pack_lock_summary():
+    """{"lock_root": <merkle_root>} when docs/cache/pack.lock exists and parses, else {}
+    (P20: `vibe gate` copies the current lock root into the phase's efficiency sidecar)."""
+    if not PACK_LOCK_PATH.exists():
+        return {}
+    try:
+        lock = json.loads(PACK_LOCK_PATH.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    return {"lock_root": lock.get("merkle_root")}
 
 
 def _deviation_line(dev):
@@ -238,7 +254,7 @@ def cmd_gate(args):
     route_model = router_mod.resolve_route(policy, stage) if stage else None
     route_status = router_mod.on_route(policy, stage, attributed_model)
 
-    evidence_mod.write_efficiency({
+    efficiency_payload = {
         "phase": phase,
         "mode": {"token_budget": budget_mode, "model_route": route_mode},
         "budget": budget_report,
@@ -248,7 +264,11 @@ def cmd_gate(args):
             "attributed_model": attributed_model,
             "on_route": route_status,
         },
-    }, phase)
+    }
+    pack_summary = _pack_lock_summary()
+    if pack_summary:
+        efficiency_payload["pack"] = pack_summary
+    evidence_mod.write_efficiency(efficiency_payload, phase)
 
     if route_mode == "enforced" and route_status is False:
         policy_result.violations.append(
