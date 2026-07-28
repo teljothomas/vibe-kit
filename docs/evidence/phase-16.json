@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "phase": "16",
+  "started_at": "2026-07-28T06:06:36Z",
+  "completed_at": "2026-07-28T06:06:41Z",
+  "agent": {
+    "client": "claude-code",
+    "model": "unknown",
+    "source": "claude-code-transcript"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 16",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-16 1/1"
+  },
+  "diff": {
+    "base": "1d53b47",
+    "head": "uncommitted",
+    "files_changed": 7,
+    "insertions": 227,
+    "deletions": 15,
+    "files": [
+      "docs/decisions.md",
+      "docs/state.json",
+      "scripts/gate",
+      "vibe/cli.py",
+      "vibe/evidence.py",
+      "vibe/governance.py",
+      "vibe/policy.py"
+    ]
+  },
+  "declared_build": [
+    "model.on",
+    "policy.yaml",
+    "vibe/budget.py",
+    "vibe/router.py"
+  ],
+  "deviations": [
+    "docs/decisions.md",
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/cli.py",
+    "vibe/evidence.py",
+    "vibe/governance.py",
+    "vibe/policy.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

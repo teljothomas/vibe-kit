@@ -23,8 +23,9 @@ _LIST_KEYS = {"require_human", "banned_deps", "module_roots"}
 _MAP_KEYS = {"token_budget", "models"}
 _ALL_KEYS = _SCALAR_KEYS | _LIST_KEYS | _MAP_KEYS
 
-_TOKEN_BUDGET_KEYS = {"per_phase", "total"}
-_MODELS_KEYS = {"allowed", "default"}
+_TOKEN_BUDGET_KEYS = {"per_phase", "total", "by_phase", "by_stage"}
+_MODELS_KEYS = {"allowed", "default", "routes"}
+_NESTED_MAP_SUBKEYS = {"by_phase", "by_stage", "routes"}
 
 DEFAULT_POLICY = {
     "require_human": [],
@@ -215,6 +216,32 @@ def _parse(text):
                             i += 1
                         mapping[sub_key] = sub_items
                         continue
+                elif sub_key in _NESTED_MAP_SUBKEYS:
+                    # Nested block mapping: key: scalar, one level deeper (e.g.
+                    # by_phase/by_stage under token_budget, routes under models).
+                    nested_map = {}
+                    if sub_val:
+                        _fail(i + 1, child_raw)  # must be block-style
+                    i += 1
+                    while i < len(lines):
+                        nested_raw = lines[i]
+                        nested = _strip_comment(nested_raw)
+                        if not nested or nested.lstrip().startswith("#"):
+                            i += 1
+                            continue
+                        nested_indent = len(nested_raw) - len(nested_raw.lstrip())
+                        if nested_indent <= child_indent:
+                            break
+                        ne = nested.lstrip()
+                        if ":" not in ne:
+                            _fail(i + 1, nested_raw)
+                        nk, _, nv = ne.partition(":")
+                        nested_map[nk.strip().strip("'\"")] = _parse_scalar(
+                            nv.strip(), i + 1, nested_raw
+                        )
+                        i += 1
+                    mapping[sub_key] = nested_map
+                    continue
                 else:
                     mapping[sub_key] = _parse_scalar(sub_val, i + 1, child_raw)
                 i += 1

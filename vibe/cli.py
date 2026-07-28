@@ -15,6 +15,8 @@ from pathlib import Path
 
 from . import __version__
 from . import approvals as approvals_mod
+from . import attribution as attribution_mod
+from . import budget as budget_mod
 from . import cache as cache_mod
 from . import context as context_mod
 from . import doctor as doctor_mod
@@ -22,6 +24,7 @@ from . import evidence as evidence_mod
 from . import githooks as githooks_mod
 from . import policy as policy_mod
 from . import report as report_mod
+from . import router as router_mod
 from . import secrets as secrets_mod
 from . import shims as shims_mod
 from . import gitutil
@@ -96,6 +99,13 @@ def build_parser():
     p_init.add_argument("--template-dir", required=False, help="path to template directory")
     p_init.add_argument("--human-approval", choices=("off", "on", "signed"), default="off")
     p_init.add_argument("--token-budget", choices=("off", "advisory", "enforced"), default="advisory")
+
+    p_budget = sub.add_parser("budget", help="resolve a phase's token budget and report spend")
+    p_budget.add_argument("--phase")
+    p_budget.add_argument("--set", dest="set_value", type=int, help="override spent, for this report only")
+
+    p_route = sub.add_parser("route", help="print the configured model id for a work stage")
+    p_route.add_argument("stage", choices=router_mod.STAGES)
 
     return parser
 
@@ -195,20 +205,65 @@ def cmd_gate(args):
 
     # Policy and secrets checks
     config = governance_mod.load()
-    policy_path = config.get("policy_file", "docs/policy.yaml")
-    policy = policy_mod.load(policy_path)
+    policy = _load_policy(config)
     policy_result = policy_mod.check_policy(policy, diff=diff, staged_files=diff.get("files", []))
     scan_result = secrets_mod.scan(".")
+
+    # Efficiency: budget + model route (P16). Stage comes from VIBE_STAGE — `vibe` never
+    # infers what stage of work a phase is, same honesty rule as spend (invariant 13).
+    efficiency_cfg = config.get("efficiency") or {}
+    budget_mode = efficiency_cfg.get("token_budget", "advisory")
+    route_mode = efficiency_cfg.get("model_route", "advisory")
+
+    attribution_info = attribution_mod.detect()
+    attributed_model = attribution_info.get("model")
+    stage = os.environ.get("VIBE_STAGE")
+    stage = stage if stage in router_mod.STAGES else None
+
+    budget_report = budget_mod.report(policy, phase=phase, stage=stage)
+    route_model = router_mod.resolve_route(policy, stage) if stage else None
+    route_status = router_mod.on_route(policy, stage, attributed_model)
+
+    evidence_mod.write_efficiency({
+        "phase": phase,
+        "mode": {"token_budget": budget_mode, "model_route": route_mode},
+        "budget": budget_report,
+        "route": {
+            "stage": stage,
+            "configured_model": route_model,
+            "attributed_model": attributed_model,
+            "on_route": route_status,
+        },
+    }, phase)
+
+    if route_mode == "enforced" and route_status is False:
+        policy_result.violations.append(
+            f"model.on_route: attributed {attributed_model!r} != configured "
+            f"{route_model!r} for stage {stage!r}"
+        )
+    budget_failed = budget_mode == "enforced" and budget_report["over_budget"]
+
+    gate_exit_code = proc.returncode
+    if budget_failed and gate_exit_code == 0:
+        gate_exit_code = 1
+        output_line = (
+            f"FAIL phase-{phase} — token budget exceeded: spent "
+            f"{budget_report['spent']} > budget {budget_report['budget']}"
+        )
 
     ev = evidence_mod.build(
         phase=phase,
         started_at=started_at,
         completed_at=completed_at,
-        agent={"client": "unknown", "model": "unknown", "source": "unmeasured"},
+        agent={
+            "client": attribution_info.get("client", "unknown"),
+            "model": attributed_model or "unknown",
+            "source": budget_report["source"],
+        },
         gate={
             "command": f"scripts/gate --phase {phase}",
-            "exit_code": proc.returncode,
-            "summary": "PASS" if proc.returncode == 0 else "FAIL",
+            "exit_code": gate_exit_code,
+            "summary": "PASS" if gate_exit_code == 0 else "FAIL",
             "output_line": output_line,
         },
         diff={"base": base_sha, "head": "uncommitted", **diff},
@@ -227,7 +282,7 @@ def cmd_gate(args):
             "commit": base_sha, "evidence": f"docs/evidence/phase-{phase}.json",
             "approved_by": None, "approved_at": None, "signature": None,
         })
-        if proc.returncode == 0 and state["status"] == "in_progress":
+        if gate_exit_code == 0 and state["status"] == "in_progress":
             state_mod.transition(state, "gated")
             if governance_mod.load()["human_gate"] == "off":
                 state_mod.transition(state, "approved")
@@ -235,7 +290,7 @@ def cmd_gate(args):
                 state["log"][-1]["approved_at"] = completed_at
         state_mod.save(state)
 
-    return 0 if proc.returncode == 0 else 1
+    return 0 if gate_exit_code == 0 else 1
 
 
 def cmd_context(args):
@@ -266,6 +321,38 @@ def cmd_cache(args):
         word = "stale" if row["stale"] else "fresh"
         behind = f", {row['commits_behind']} commits behind" if row["commits_behind"] else ""
         print(f"{row['name']}: {word} (built at {row['built_at_commit']}{behind})")
+    return 0
+
+
+def _load_policy(config):
+    return policy_mod.load(config.get("policy_file", "docs/policy.yaml"))
+
+
+def _fmt_opt(value, unset_label):
+    return unset_label if value is None else str(value)
+
+
+def cmd_budget(args):
+    state = state_mod.load()
+    phase = args.phase or state["phase"]
+    config = governance_mod.load()
+    policy = _load_policy(config)
+    rpt = budget_mod.report(policy, phase=phase, override_spent=args.set_value)
+    print(
+        f"phase {phase}: budget={_fmt_opt(rpt['budget'], 'unset')} "
+        f"spent={_fmt_opt(rpt['spent'], 'unmeasured')} "
+        f"remaining={_fmt_opt(rpt['remaining'], 'n/a')} "
+        f"source={rpt['source']} "
+        f"byte_proxy={_fmt_opt(rpt['proxy_bytes'], 'n/a')} (proxy)"
+    )
+    return 1 if rpt["over_budget"] else 0
+
+
+def cmd_route(args):
+    config = governance_mod.load()
+    policy = _load_policy(config)
+    model = router_mod.resolve_route(policy, args.stage)
+    print(model if model else f"no model configured for stage {args.stage!r}")
     return 0
 
 
@@ -374,6 +461,10 @@ def main(argv=None):
             return report_mod.run_report(args)
         if command == "verify":
             return report_mod.run_verify(args)
+        if command == "budget":
+            return cmd_budget(args)
+        if command == "route":
+            return cmd_route(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code

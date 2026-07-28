@@ -10,6 +10,7 @@ SCHEMA = 1
 DEFAULT_PATH = Path("docs/governance.json")
 
 HUMAN_GATE_MODES = ("off", "on", "signed")
+EFFICIENCY_MODES = ("off", "advisory", "enforced")
 
 DEFAULTS = {
     "schema": SCHEMA,
@@ -25,6 +26,12 @@ DEFAULTS = {
         "docs/evidence/**",
         "docs/contracts/**",
     ],
+    # P16: absent is legal — a project that never sets this still gates exactly
+    # as before (both sub-modes default to advisory: recorded, never blocking).
+    "efficiency": {
+        "token_budget": "advisory",
+        "model_route": "advisory",
+    },
 }
 
 
@@ -45,6 +52,13 @@ def load(path=DEFAULT_PATH):
         raise Misconfigured(
             f"{path}: human_gate must be one of {HUMAN_GATE_MODES}, got {config['human_gate']!r}"
         )
+    efficiency = config.get("efficiency") or {}
+    for sub_key in ("token_budget", "model_route"):
+        if sub_key in efficiency and efficiency[sub_key] not in EFFICIENCY_MODES:
+            raise Misconfigured(
+                f"{path}: efficiency.{sub_key} must be one of {EFFICIENCY_MODES}, "
+                f"got {efficiency[sub_key]!r}"
+            )
     return config
 
 

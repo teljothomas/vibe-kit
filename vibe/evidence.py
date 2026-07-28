@@ -81,3 +81,15 @@ def write(evidence, phase, raw_output=""):
     log_path = EVIDENCE_DIR / f"phase-{phase}.log"
     log_path.write_text(raw_output)
     return json_path, log_path
+
+
+def write_efficiency(efficiency, phase):
+    """Sidecar ledger entry (docs/evidence/phase-NN.efficiency.json) — budget and model-route
+    data for a gate run. Kept out of phase-NN.json/evidence.schema.json (invariant 6: that
+    schema is additionalProperties: false and byte-stable since Phase 01); this is a separate,
+    unschemaed file, same footing as P14's docs/cache/ summaries. P17's ledger-wide metrics
+    read it alongside phase-NN.json."""
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    path = EVIDENCE_DIR / f"phase-{phase}.efficiency.json"
+    path.write_text(json.dumps(efficiency, indent=2) + "\n")
+    return path

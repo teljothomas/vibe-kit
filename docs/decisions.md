@@ -278,3 +278,53 @@ supersede a prior decision.
   `vibe/evidence.py`, `docs/contracts/cli.md`, `scripts/gate`, `tests/phase14/test_context.py`,
   `tests/phase14/test_cache.py`, `docs/decisions.md`) were read directly rather than dispatched
   to the `explorer` subagent. Same acknowledgment as the Phase 14 process-note entry above.
+- 2026-07-28 — Phase 16: `docs/contracts/cli.md` left untouched for the two new subcommands
+  (`vibe budget`, `vibe route`) — same reasoning as the Phase 13/14/15 entries: new CLI surface
+  implemented and tested, formal contract update deferred to a follow-up amendment rather than
+  a default.
+- 2026-07-28 — Phase 16: budget/route data from a gate run (spent, remaining, configured route,
+  attributed model, on_route) is written to a new sidecar file,
+  `docs/evidence/phase-NN.efficiency.json`, not folded into `docs/evidence/phase-NN.json`.
+  `evidence.schema.json`'s `agent`/root objects are `additionalProperties: false` and
+  byte-stable since Phase 01 (invariant 6); the Phase-04 decision above already flagged this
+  exact tension and deferred it "to a dedicated amendment when P14-P17 actually need them" —
+  this is that moment, resolved the same way P13/14 resolved analogous tensions: add the new
+  surface without touching the frozen contract, document the reasoning here. The sidecar has
+  no schema of its own, same footing as P14's `docs/cache/` summaries. Phase 17's own Build
+  line ("model route adherence, budget overrun count" computed "over every evidence file")
+  reads both files.
+- 2026-07-28 — Phase 16: `docs/evidence/phase-NN.json`'s existing `agent` object
+  (`client`/`model`/`source` — already schema-legal, generic strings) is now populated for
+  real: `client`/`model` from `attribution.detect()`, `source` from the budget report's spend
+  source (`"claude-code-transcript"|"env"|"unmeasured"`, matching `BUILD_PLAN.md`'s own
+  `source` enum comment). Previously hardcoded to `"unknown"/"unknown"/"unmeasured"` by P04,
+  which never had a real detector to call. `source` here describes how *spend* was measured,
+  not attribution confidence — the two budget.py/attribution.py concepts share one field
+  because evidence's schema only has room for one.
+- 2026-07-28 — Phase 16: `vibe gate` learns the current phase's work stage (for the router's
+  on_route check) from a new `VIBE_STAGE` env var, not from any phase->stage mapping file —
+  none exists, and inventing one wasn't asked for. Same honesty rule as spend (invariant 13):
+  when `VIBE_STAGE` is unset or not one of the five stages, `stage` is `None`, `on_route` is
+  `None` (unknown, not guessed), and nothing is flagged. Mirrors `VIBE_TOKENS_SPENT`'s existing
+  pattern of an external adapter for context `vibe` cannot infer on its own.
+- 2026-07-28 — Phase 16: `vibe/policy.py` gained nested-mapping parsing for
+  `token_budget.by_phase`/`by_stage` and `models.routes` (dict-valued subkeys, not the
+  existing scalar/list ones) — required to make "per-phase override -> stage -> default"
+  resolution and per-stage model routing possible at all; the prior schema only supported a
+  single flat `per_phase`/`total`/`default`. Not a `docs/contracts/` file, so no amendment
+  needed, same precedent as Phase 13's `module_roots` addition.
+- 2026-07-28 — Phase 16: the "efficiency block" lives in `vibe/governance.py`'s `DEFAULTS`
+  only (`efficiency: {token_budget, model_route}`, each `off|advisory|enforced`) — the phase
+  file's own wording. `docs/contracts/governance.schema.json` (the frozen contract) is left
+  untouched, same reasoning as the cli.md entry above. Pre-existing, unrelated:
+  `vibe/init.py` (not on this phase's `Read:`/`Build:` line) already writes a flat top-level
+  `"token_budget": "<off|advisory|enforced>"` string into scaffolded `governance.json` — it
+  predates and doesn't match this phase's nested home, and `vibe gate`/`vibe budget` never
+  read that key. Left as a known, out-of-scope inconsistency for a future phase to reconcile,
+  same treatment the Phase 11 entry gave `vibe init`'s other scaffold-only artifacts.
+- 2026-07-28 — Phase 16: `vibe/governance.py` and `vibe/cli.py` are outside the phase's
+  `Read:` line (`vibe/policy.py, vibe/evidence.py, vibe/attribution.py`) but were read and
+  edited directly rather than dispatched to the `explorer` subagent — both are required
+  companion changes (the efficiency DEFAULTS block; the `vibe gate`/`budget`/`route` wiring
+  the Build line explicitly describes), same acknowledgment as the Phase 14/15 process notes
+  above.

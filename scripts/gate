@@ -90,6 +90,9 @@ CHECKS = {
     "15": [
         [sys.executable, "-m", "pytest", "tests/phase15", "-q"],
     ],
+    "16": [
+        [sys.executable, "-m", "pytest", "tests/phase16", "-q"],
+    ],
 }
 
 
