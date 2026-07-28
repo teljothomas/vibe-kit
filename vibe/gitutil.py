@@ -22,6 +22,15 @@ def head_sha(cwd=None, short=True):
         return None
 
 
+def is_dirty(cwd=None):
+    """True when the working tree has any staged, unstaged, or untracked change against
+    HEAD — `git status --porcelain` is empty only on a byte-clean checkout."""
+    try:
+        return bool(_git(["status", "--porcelain"], cwd=cwd).strip())
+    except subprocess.CalledProcessError:
+        return False
+
+
 def changed_files(base=None, head=None, cwd=None):
     """Files changed between base and head. head=None diffs base against the working tree."""
     target = base or EMPTY_TREE

@@ -7,8 +7,10 @@ implemented except whatever a future phase still owns.
 """
 import argparse
 import getpass
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -45,8 +47,17 @@ def build_parser():
     )
     sub = parser.add_subparsers(dest="command")
 
-    sub.add_parser(
+    p_status = sub.add_parser(
         "status", help="one screen: phase, status, gate, pending approval, deviations"
+    )
+    p_status.add_argument(
+        "--resume", action="store_true",
+        help="print the checkpoint resume block instead (P21)",
+    )
+
+    sub.add_parser(
+        "checkpoint",
+        help="read-only resume block: phase/status, deviations, HEAD, pack lock, latest evidence",
     )
 
     p_gate = sub.add_parser("gate", help="run scripts/gate, write evidence, advance state")
@@ -137,7 +148,56 @@ def _deviation_line(dev):
     return f"D-scope {dev}"
 
 
-def cmd_status():
+EVIDENCE_DIR = Path("docs/evidence")
+_EVIDENCE_FILE_RE = re.compile(r"^phase-(\d{2})\.json$")
+
+
+def _newest_evidence():
+    """(filename, sha256[:8]) for the highest-numbered docs/evidence/phase-NN.json, or
+    None when the directory has none — mtime isn't used since a fresh checkout can give
+    every file the same timestamp; the phase number is the real ordering."""
+    if not EVIDENCE_DIR.is_dir():
+        return None
+    candidates = [
+        (m.group(1), p) for p in EVIDENCE_DIR.iterdir() if (m := _EVIDENCE_FILE_RE.match(p.name))
+    ]
+    if not candidates:
+        return None
+    _, path = max(candidates, key=lambda t: t[0])
+    return path.name, hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+
+
+def _render_checkpoint():
+    """<=12 lines, read-only, no state writes (P21): phase+status; each open deviation as
+    a D-line; HEAD short sha + dirty flag; pack.lock root8 (or `no-pack`); newest evidence
+    filename + its sha256[:8]. Every input is either repo-committed or content-addressed,
+    so two runs with no repo change print byte-identical output."""
+    state = state_mod.load()
+    lines = [f"phase: {state.get('phase', '?')} ({state.get('status', '?')})"]
+    lines += [_deviation_line(dev) for dev in state.get("active_deviations", [])]
+
+    sha = gitutil.head_sha() or "unknown"
+    dirty = "dirty" if gitutil.is_dirty() else "clean"
+    lines.append(f"head: {sha} ({dirty})")
+
+    pack_root = _pack_lock_summary().get("lock_root")
+    lines.append(f"pack: {pack_root[:8] if pack_root else 'no-pack'}")
+
+    newest = _newest_evidence()
+    lines.append(f"evidence: {newest[0]} ({newest[1]})" if newest else "evidence: none")
+    return lines
+
+
+def cmd_checkpoint():
+    for line in _render_checkpoint():
+        print(line)
+    return 0
+
+
+def cmd_status(args=None):
+    if getattr(args, "resume", False):
+        return cmd_checkpoint()
+
     state = state_mod.load()
     phase = state.get("phase", "?")
     status = state.get("status", "?")
@@ -474,7 +534,9 @@ def main(argv=None):
 
     try:
         if command == "status":
-            return cmd_status()
+            return cmd_status(args)
+        if command == "checkpoint":
+            return cmd_checkpoint()
         if command == "doctor":
             return cmd_doctor(args)
         if command == "gate":

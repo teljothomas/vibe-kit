@@ -398,3 +398,17 @@ supersede a prior decision.
   bytes from line ranges alone, so the lock's hash is always exactly "the bytes actually
   used" the pack embedded, not an approximation of it. `ranges` is kept as descriptive
   metadata (and is what `symbol_ranges()` computes) rather than the verification mechanism.
+- 2026-07-28 — Phase 21: `vibe/gitutil.py` (outside the `Read:` line — `vibe/state.py,
+  vibe/cli.py, vibe/evidence.py`) gained `is_dirty()` — the checkpoint block's "HEAD short
+  sha + a dirty flag" is unbuildable without a working-tree-dirty check and none existed;
+  same required-companion-change reasoning as the Phase 02 `hooks.json`/Phase 11
+  `advance_phase()`/Phase 15 `diff_text` entries above. `is_dirty()` counts untracked files
+  as dirty (plain `git status --porcelain`, no `-uno`) since an uncommitted new file is
+  exactly the kind of state a resume block exists to surface. The "newest"
+  `docs/evidence/phase-*.json` for the block's last line is picked by the numeric `NN` in
+  the filename, not by mtime — a fresh `git clone`/checkout can give every file the same
+  timestamp, so only the phase number is a reliable ordering (same reasoning
+  `report.py::list_phases()` already applies to `docs/phases/phase-NN.md`). `vibe status
+  --resume` and `vibe checkpoint` share one renderer, `cli.py::_render_checkpoint()` — no
+  new `docs/contracts/cli.md` entry for either, same precedent as every new-CLI-surface
+  phase since P13.
