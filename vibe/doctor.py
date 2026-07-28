@@ -64,7 +64,7 @@ def check_signing(config):
 
 
 def check_hooks_installed():
-    """PASS when both pre-commit and pre-push carry the vibe-managed sentinel."""
+    """PASS when both pre-commit and pre-push carry the vibe-managed sentinel, else WARN."""
     missing = []
     for name in githooks_mod.HOOK_NAMES:
         hook = Path(".git/hooks") / name
@@ -72,8 +72,7 @@ def check_hooks_installed():
             missing.append(name)
     if not missing:
         return _pass_fail("hooks", True, "pre-commit, pre-push")[0]
-    return _pass_fail("hooks", False,
-                      f"missing: {', '.join(missing)} — run: vibe hooks install")
+    return _warn("hooks", f"missing: {', '.join(missing)} — run: vibe hooks install")
 
 
 def _resident_line(path, cap):
@@ -112,15 +111,7 @@ def run():
         failed = failed or not ok
 
     lines.append(check_signing(config))
-
-    hooks_result = check_hooks_installed()
-    if isinstance(hooks_result, tuple):
-        line, ok = hooks_result
-        lines.append(line)
-        failed = failed or not ok
-    else:
-        lines.append(hooks_result)
-
+    lines.append(check_hooks_installed())
     lines.extend(check_resident_budget(config))
 
     return lines, (1 if failed else 0)
