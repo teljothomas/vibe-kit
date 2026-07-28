@@ -412,3 +412,20 @@ supersede a prior decision.
   --resume` and `vibe checkpoint` share one renderer, `cli.py::_render_checkpoint()` — no
   new `docs/contracts/cli.md` entry for either, same precedent as every new-CLI-surface
   phase since P13.
+- 2026-07-28 — Phase 24: a rollback record goes to a new `state["rollbacks"]` list
+  (`state.py::append_rollback`, fields `event`/`ref`/`ts`) rather than onto `state["log"]`.
+  `state["log"]` entries are schema-checked against `LOG_ENTRY_FIELDS` and two callers
+  already assume that shape unconditionally — `cli.py::cmd_status`'s `log[-1]["gate"]` and
+  `efficiency.py`'s ledger scan — so an `{event, ref, ts}` entry appended there would break
+  both the first time a rollback ran. `vibe rollback --to` also excludes `docs/state.json`
+  from the restored paths, on top of the two classes the phase file names
+  (`docs/evidence/**` and `governance.is_protected`): `state.py`'s "log" is
+  transition-validated, append-only history, and restoring the file's raw bytes from an
+  older checkpoint would silently rewind `phase`/`status` and shrink that log — precisely
+  what the phase file's own Out-of-scope line ("the log is append-only history, not
+  restored") rules out; the Accept line's list of untouched-path classes just doesn't
+  restate it. `gitutil.create_checkpoint` commits through a temporary `GIT_INDEX_FILE`
+  (never the real index) with a fixed author/committer identity
+  (`vibe`/`vibe@localhost`) rather than reading `user.name`/`user.email`, so a checkpoint
+  never fails in a repo where those aren't configured — same reasoning as Phase 00's
+  dev-tooling carve-out above, applied to a git plumbing call instead of a pip package.

@@ -1,5 +1,5 @@
 {
-  "phase": "23",
+  "phase": "24",
   "status": "approved",
   "log": [
     {
@@ -291,14 +291,30 @@
       "approved_by": "(gate:off)",
       "approved_at": "2026-07-28T12:11:14Z",
       "signature": null
+    },
+    {
+      "phase": "24",
+      "gate": "G-PASS phase-24",
+      "deviations": [
+        "docs/state.json",
+        "scripts/gate",
+        "vibe/cli.py",
+        "vibe/gitutil.py",
+        "vibe/state.py"
+      ],
+      "commit": "92c0b47",
+      "evidence": "docs/evidence/phase-24.json",
+      "approved_by": "(gate:off)",
+      "approved_at": "2026-07-28T15:57:45Z",
+      "signature": null
     }
   ],
   "active_deviations": [
     "docs/state.json",
-    "plugins/vibe-kit/agents/explorer.md",
     "scripts/gate",
-    "vibe/cache.py",
-    "vibe/cli.py"
+    "vibe/cli.py",
+    "vibe/gitutil.py",
+    "vibe/state.py"
   ],
   "resolved_deviations": [],
   "next": "",

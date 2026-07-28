@@ -64,6 +64,11 @@ def build_parser():
     p_gate.add_argument("--phase")
     p_gate.add_argument("--quick", action="store_true")
 
+    p_rollback = sub.add_parser(
+        "rollback", help="list vibe-gate checkpoints, or restore one with --to"
+    )
+    p_rollback.add_argument("--to", dest="to_ref", help="checkpoint id, e.g. phase-24.1")
+
     p_approve = sub.add_parser(
         "approve", help="human only; refuses when agent markers present"
     )
@@ -224,6 +229,10 @@ def cmd_status(args=None):
     print(f"deviations: {active} active, {resolved} resolved")
     for dev in deviations:
         print(_deviation_line(dev))
+    rollbacks = state.get("rollbacks", [])
+    if rollbacks:
+        last = rollbacks[-1]
+        print(f"last rollback: {last['ref']} at {last['ts']}")
     return 0
 
 
@@ -268,6 +277,8 @@ def cmd_gate(args):
 
     state = state_mod.load()
     phase = args.phase or state["phase"]
+
+    gitutil.create_checkpoint(phase)
 
     amend = Path(f"docs/phases/phase-{phase}-amend.md")
     if amend.exists():
@@ -398,6 +409,52 @@ def cmd_gate(args):
         state_mod.save(state)
 
     return 0 if gate_exit_code == 0 else 1
+
+
+def _restorable(path, config):
+    """Paths a rollback may overwrite. Excludes docs/evidence/** (append-only ledger),
+    governance.is_protected paths (never revert a human's governance edit), and
+    docs/state.json itself — state.py's "log" is transition-validated, append-only
+    history (state.py: append_log only ever grows it); restoring the file wholesale
+    would silently rewind phase/status and shrink that log, which cmd_status's
+    `log[-1]["gate"]` and efficiency.py's ledger scan both assume never happens."""
+    path = path.replace("\\", "/")
+    if path == "docs/state.json" or path.startswith("docs/evidence/"):
+        return False
+    return not governance_mod.is_protected(config, path)
+
+
+def cmd_rollback(args):
+    if not args.to_ref:
+        checkpoints = gitutil.list_checkpoints()
+        if not checkpoints:
+            print("no checkpoints")
+            return 0
+        for c in checkpoints:
+            print(f"phase-{c['phase']}.{c['k']}  {c['sha']}  {c['at']}")
+        return 0
+
+    target = args.to_ref
+    ref = f"{gitutil.CHECKPOINT_REF_PREFIX}{target}"
+    if not gitutil.ref_exists(ref):
+        raise Misconfigured(f"no such checkpoint: {target}")
+
+    config = governance_mod.load()
+    all_paths = gitutil.checkpoint_files(ref)
+    restorable = [p for p in all_paths if _restorable(p, config)]
+    skipped = len(all_paths) - len(restorable)
+    gitutil.restore_from_ref(ref, restorable)
+
+    state = state_mod.load()
+    state_mod.append_rollback(state, {"event": "rollback", "ref": target, "ts": _now()})
+    state_mod.save(state)
+
+    skip_note = f"; {skipped} protected path(s) left untouched" if skipped else ""
+    print(
+        f"rolled back to {target}: {len(restorable)} file(s) restored; files created "
+        f"since the checkpoint were left in place{skip_note}"
+    )
+    return 0
 
 
 def _resolve_tier(phase, explicit):
@@ -587,6 +644,8 @@ def main(argv=None):
             return cmd_doctor(args)
         if command == "gate":
             return cmd_gate(args)
+        if command == "rollback":
+            return cmd_rollback(args)
         if command == "approve":
             return cmd_approve(args)
         if command == "reject":

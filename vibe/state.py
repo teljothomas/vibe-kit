@@ -25,6 +25,12 @@ LOG_ENTRY_FIELDS = (
     "approved_by", "approved_at", "signature",
 )
 
+# Kept separate from "log" (LOG_ENTRY_FIELDS): cmd_status and efficiency.py both read
+# state["log"][-1]/each entry expecting the gate-log shape, so a rollback record — a
+# different shape entirely — gets its own list rather than an incompatible entry appended
+# to "log" (Phase 24).
+ROLLBACK_ENTRY_FIELDS = ("event", "ref", "ts")
+
 
 def new_state(phase="00"):
     return {
@@ -34,6 +40,7 @@ def new_state(phase="00"):
         "log": [],
         "active_deviations": [],
         "resolved_deviations": [],
+        "rollbacks": [],
         "next": "",
     }
 
@@ -104,4 +111,12 @@ def append_log(state, entry):
     if missing:
         raise Misconfigured(f"log entry missing fields: {sorted(missing)}")
     state["log"].append(entry)
+    return state
+
+
+def append_rollback(state, entry):
+    missing = set(ROLLBACK_ENTRY_FIELDS) - entry.keys()
+    if missing:
+        raise Misconfigured(f"rollback entry missing fields: {sorted(missing)}")
+    state.setdefault("rollbacks", []).append(entry)
     return state
