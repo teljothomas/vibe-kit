@@ -1,5 +1,6 @@
 """Git plumbing for vibe: diffstat, HEAD sha, changed files, trailer read/write.
 All via subprocess on git — no GitPython, per invariant 5 (stdlib only)."""
+import re
 import subprocess
 
 # The canonical empty-tree object, present in every git repo — diffing against it
@@ -50,6 +51,42 @@ def diffstat(base=None, head=None, cwd=None):
         "deletions": deletions,
         "files": files,
     }
+
+
+def diff_text(base=None, head=None, cwd=None):
+    """Unified diff between base and head (working tree if head=None)."""
+    target = base or EMPTY_TREE
+    if head is not None:
+        target = f"{target}..{head}"
+    return _git(["diff", target], cwd=cwd)
+
+
+_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+
+def changed_line_ranges(base=None, head=None, cwd=None):
+    """{path: [(start, end), ...]} of new-side (post-change) 1-indexed line spans touched
+    between base and head (working tree if head=None). A pure deletion (0 new lines)
+    contributes no range."""
+    target = base or EMPTY_TREE
+    if head is not None:
+        target = f"{target}..{head}"
+    out = _git(["diff", "-U0", target], cwd=cwd)
+    ranges = {}
+    current = None
+    for line in out.splitlines():
+        if line.startswith("+++ "):
+            path = line[4:]
+            current = None if path == "/dev/null" else path[2:] if path.startswith("b/") else path
+            continue
+        m = _HUNK_RE.match(line)
+        if m and current:
+            start = int(m.group(1))
+            count = int(m.group(2)) if m.group(2) is not None else 1
+            if count == 0:
+                continue
+            ranges.setdefault(current, []).append((start, start + count - 1))
+    return ranges
 
 
 def trailers(sha, cwd=None):

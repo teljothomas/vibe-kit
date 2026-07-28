@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import gitutil
 from . import policy as policy_mod
+from . import slice as slice_mod
 
 CACHE_DIR = Path("docs/cache")
 INDEX_NAME = "index.json"
@@ -57,6 +58,9 @@ def _build_module(root):
             if "__pycache__" in path.parts:
                 continue
             lines.append(f"- `{_slash(path)}`: {_first_line(path)}")
+            sigs = slice_mod.python_signatures(path.read_text(encoding="utf-8"))
+            for _, sig in sigs or []:
+                lines.append(f"  - `{sig}`")
     return "\n".join(lines) + "\n", [f"{_slash(base)}/"]
 
 

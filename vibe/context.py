@@ -10,12 +10,15 @@ Overflow past pack_max_bytes drops sections in reverse priority (6 -> 1); a phas
 doesn't fit with nothing but its own contract is a phase that should be split.
 """
 import fnmatch
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import cache as cache_mod
 from . import evidence as evidence_mod
+from . import gitutil
+from . import slice as slice_mod
 from .errors import Misconfigured
 
 PACK_MAX_BYTES = 32000
@@ -99,28 +102,40 @@ def _find_test_files(phase, build_targets, exclude):
 
 
 def _local_import_targets(path_str, text):
-    """Sibling modules a `from . import x` / `from .x import y` in `path_str` names."""
+    """Sibling modules a `from . import x` / `from .x import y` in `path_str` names, mapped
+    to the symbol names actually used from each (so the slicer knows what to keep)."""
     base = Path(path_str).parent
-    targets = set()
+    targets = {}
     for module, names in _IMPORT_RE.findall(text):
         if module:
-            targets.add(str(base / f"{module}.py").replace("\\", "/"))
-        else:
+            target = str(base / f"{module}.py").replace("\\", "/")
+            symbols = targets.setdefault(target, set())
             for name in names.split(","):
                 name = name.split(" as ")[0].strip()
                 if name.isidentifier():
-                    targets.add(str(base / f"{name}.py").replace("\\", "/"))
+                    symbols.add(name)
+        else:
+            for name in names.split(","):
+                raw = name.split(" as ")
+                modname = raw[0].strip()
+                if not modname.isidentifier():
+                    continue
+                alias = raw[1].strip() if len(raw) > 1 else modname
+                target = str(base / f"{modname}.py").replace("\\", "/")
+                used = set(re.findall(rf"\b{re.escape(alias)}\.(\w+)", text))
+                targets.setdefault(target, set()).update(used)
     return targets
 
 
 def _find_direct_imports(source_paths, exclude):
-    targets = set()
+    targets = {}
     for path_str in source_paths:
         if path_str.endswith(".py"):
             text = _read_text(path_str)
             if text:
-                targets |= _local_import_targets(path_str, text)
-    return sorted(t for t in targets if t not in exclude and Path(t).is_file())
+                for target, symbols in _local_import_targets(path_str, text).items():
+                    targets.setdefault(target, set()).update(symbols)
+    return {t: syms for t, syms in targets.items() if t not in exclude and Path(t).is_file()}
 
 
 def _matching_risks(target_paths):
@@ -187,7 +202,8 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
     already |= set(test_files)
 
     existing_sources = read_files + [t for t, status in build_entries if status == "existing"]
-    import_files = _find_direct_imports(existing_sources, already)
+    import_targets = _find_direct_imports(existing_sources, already)
+    import_files = sorted(import_targets)
     already |= set(import_files)
 
     stale_names = []
@@ -222,10 +238,16 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
 
     test_blocks = [_fence(p, t) for p in test_files if (t := _read_text(p)) is not None]
 
-    import_blocks = [
-        _fence(f"{p} (whole file — TODO(P15): AST-derived signatures)", t)
-        for p in import_files if (t := _read_text(p)) is not None
-    ]
+    import_blocks = []
+    for p in import_files:
+        text = _read_text(p)
+        if text is None:
+            continue
+        sliced, ok, reason = slice_mod.slice_file(p, text, import_targets[p])
+        if ok:
+            import_blocks.append(_fence(f"{p} (sliced)", sliced))
+        else:
+            import_blocks.append(_fence(f"{p} (whole file — {reason})", text))
 
     risk_blocks = ["\n".join(f"- {row}" for row in risk_rows) + "\n"] if risk_rows else []
 
@@ -233,7 +255,7 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         (1, "Read: targets", read_blocks),
         (2, "Build: targets", build_blocks),
         (3, "Related tests", test_blocks),
-        (4, "Direct imports (stub — TODO(P15): AST signatures land in Phase 15)", import_blocks),
+        (4, "Direct imports (sliced to the symbols used)", import_blocks),
         (5, "Cached summaries", cache_blocks),
         (6, "Risks", risk_blocks),
     ]
@@ -265,4 +287,88 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         "ok": True, "message": f"{out_path} ({size} bytes)", "path": str(out_path),
         "size_bytes": size, "dropped": [_PRIORITY_NAMES[p] for p in dropped],
         "stale_cache": sorted(stale_names),
+    }
+
+
+REPAIR_MAX_BYTES = 4000
+EVIDENCE_DIR = Path("docs/evidence")
+_TEST_PATH_RE = re.compile(r"tests/\S+\.py")
+
+
+def _cap_lines(text, max_lines=SLICE_MAX_LINES):
+    if not text:
+        return text
+    lines = text.splitlines()
+    if len(lines) <= max_lines:
+        return text
+    omitted = len(lines) - max_lines
+    return "\n".join(lines[:max_lines]) + f"\n... ({omitted} more lines omitted)"
+
+
+def build_repair_pack(phase, *, out_dir=None):
+    """Build docs/phases/phase-NN.repair.md: phase contract + failing test + failure_excerpt
+    + the diff since the phase's base sha + only the diff-touched functions, sliced. Meant to
+    follow a red gate instead of re-reading the source (BUILD_PLAN.md P15)."""
+    out_dir = Path(out_dir) if out_dir else PHASES_DIR
+    phase_file = PHASES_DIR / f"phase-{phase}.md"
+    if not phase_file.exists():
+        raise Misconfigured(f"{phase_file} does not exist")
+    phase_text = phase_file.read_text(encoding="utf-8")
+
+    evidence_path = EVIDENCE_DIR / f"phase-{phase}.json"
+    if not evidence_path.exists():
+        raise Misconfigured(f"{evidence_path} does not exist — run `vibe gate --phase {phase}` first")
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+
+    failure_excerpt = evidence.get("gate", {}).get("output_line", "")
+    base_sha = evidence.get("diff", {}).get("base")
+    diff_files = evidence.get("diff", {}).get("files", [])
+    usable_base = base_sha and base_sha != "uncommitted"
+
+    build_targets = evidence_mod.declared_build_files(phase_text)
+    test_files = _find_test_files(phase, build_targets, set())
+    test_match = _TEST_PATH_RE.search(failure_excerpt)
+    failing_test = test_match.group(0) if test_match and Path(test_match.group(0)).is_file() else (
+        test_files[0] if test_files else None
+    )
+
+    line_ranges = gitutil.changed_line_ranges(base_sha) if usable_base else {}
+    slice_blocks = []
+    for path_str in diff_files:
+        ranges = line_ranges.get(path_str)
+        if not path_str.endswith(".py") or not ranges or not Path(path_str).is_file():
+            continue
+        text = _read_text(path_str)
+        if text is None:
+            continue
+        symbols = slice_mod.symbols_at_lines(text, ranges)
+        if not symbols:
+            continue
+        sliced, ok = slice_mod.slice_python(text, symbols)
+        if ok:
+            slice_blocks.append(_fence(f"{path_str} (sliced — diff-touched)", sliced))
+
+    parts = [
+        f"# Repair pack — phase {phase}",
+        f"built_at: {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
+        "built_by: vibe context --for-fix",
+        "",
+        f"## Phase contract\n```\n{phase_text}```\n",
+        f"## Failure excerpt\n```\n{failure_excerpt}\n```\n",
+    ]
+    if failing_test and (t := _read_text(failing_test)) is not None:
+        parts.append(_fence(f"Failing test: {failing_test}", _cap_lines(t)))
+    parts.append(f"## Diff since {base_sha}\n```diff\n{_cap_lines(gitutil.diff_text(base_sha) if usable_base else '')}\n```\n")
+    if slice_blocks:
+        parts.append("## Diff-touched functions (sliced)\n" + "".join(slice_blocks))
+
+    full = "\n".join(parts)
+    size = len(full.encode("utf-8"))
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"phase-{phase}.repair.md"
+    out_path.write_text(full, encoding="utf-8")
+    return {
+        "ok": True, "message": f"{out_path} ({size} bytes)", "path": str(out_path),
+        "size_bytes": size, "under_target": size <= REPAIR_MAX_BYTES,
     }

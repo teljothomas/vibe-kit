@@ -57,8 +57,16 @@ def make_repo(tmp_path, *, big_lines=200):
 
     pkg = tmp_path / "pkg"
     pkg.mkdir()
-    write(pkg / "reader.py", '"""Reader module."""\nfrom . import helper\n')
-    write(pkg / "helper.py", '"""Helper module used by reader."""\ndef do_thing():\n    return 1\n')
+    write(
+        pkg / "reader.py",
+        '"""Reader module."""\nfrom . import helper\n\n\ndef read():\n    return helper.do_thing()\n',
+    )
+    write(
+        pkg / "helper.py",
+        '"""Helper module used by reader."""\n'
+        "def do_thing():\n    return 1\n\n\n"
+        "def unused_thing():\n    return 2\n",
+    )
     write(pkg / "big_existing.py", "\n".join(f"x{i} = {i}" for i in range(big_lines)) + "\n")
 
     write(
@@ -134,16 +142,17 @@ def test_rule3_matching_test_files_included(tmp_path, monkeypatch):
     assert "tests/misc/test_new_thing_extra.py" in text
 
 
-def test_rule4_direct_import_is_stubbed_whole_file_with_todo_marker(tmp_path, monkeypatch):
+def test_rule4_direct_import_is_sliced_to_the_symbol_used(tmp_path, monkeypatch):
     make_repo(tmp_path)
     monkeypatch.chdir(tmp_path)
 
     result = context.build_pack("77")
 
     text = read(result["path"])
-    assert "pkg/helper.py" in text
-    assert "TODO(P15)" in text
-    assert "def do_thing" in text  # the stub really is the whole file
+    assert "pkg/helper.py (sliced)" in text
+    assert "def do_thing" in text
+    assert "def unused_thing" not in text  # not referenced by reader.py, so not pulled in
+    assert "TODO(P15)" not in text
 
 
 def test_rule5_cache_not_built_is_still_a_valid_pack(tmp_path, monkeypatch):

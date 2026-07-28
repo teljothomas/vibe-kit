@@ -257,3 +257,24 @@ supersede a prior decision.
   tokens each row already carries (e.g. `` `scripts/gate` ``) against the pack's selected
   paths via `fnmatch`, the same matching primitive `governance.py::is_protected` already uses
   for `protected_paths`.
+- 2026-07-28 — Phase 15: `vibe/gitutil.py` gained `diff_text`/`changed_line_ranges` — not on
+  the phase's `Read:` line (only referenced there for context) and not on the `Build:` line
+  either, but the `Build:` line's own literal text ("the diff since the phase's base sha" +
+  "only the sliced functions the diff touched") is unbuildable without them. Same reasoning as
+  the Phase 02 `hooks.json` entry and the Phase 11 `advance_phase()` wiring: a required
+  companion change to the stated deliverable, not a scope expansion.
+- 2026-07-28 — Phase 15: `docs/contracts/cli.md` left untouched for the new `vibe context
+  --for-fix` flag — same reasoning as the Phase 13 (`doctor --strict`) and Phase 14
+  (`context`/`cache`) entries: new CLI surface implemented and tested, formal contract update
+  deferred to a follow-up amendment rather than a default.
+- 2026-07-28 — Phase 15: `tests/phase14/test_context.py::test_rule4_direct_import_is_stubbed_
+  whole_file_with_todo_marker` renamed to `test_rule4_direct_import_is_sliced_to_the_symbol_
+  used` and its fixture (`pkg/reader.py`/`pkg/helper.py`) updated to actually call the
+  imported symbol — the P14 stub it asserted on (whole file + `TODO(P15)` marker) is exactly
+  what this phase's own Build line says to replace ("Wire slicing into context.py selection
+  rule 4 (replacing the P14 stub)"). Same pattern as Phase 05/06 updating P04/P05 stub
+  assertions in place when a later phase supersedes them by design, not by regression.
+- 2026-07-28 — Phase 15: several files outside the phase's `Read:` line (`vibe/cli.py`,
+  `vibe/evidence.py`, `docs/contracts/cli.md`, `scripts/gate`, `tests/phase14/test_context.py`,
+  `tests/phase14/test_cache.py`, `docs/decisions.md`) were read directly rather than dispatched
+  to the `explorer` subagent. Same acknowledgment as the Phase 14 process-note entry above.

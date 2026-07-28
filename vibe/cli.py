@@ -80,6 +80,11 @@ def build_parser():
     p_context = sub.add_parser("context", help="build a phase's context pack")
     p_context.add_argument("--phase")
     p_context.add_argument("--refresh", action="store_true")
+    p_context.add_argument(
+        "--for-fix", action="store_true",
+        help="build a diff-aware repair pack instead (phase contract + failing test + "
+             "failure_excerpt + diff + sliced diff-touched functions)",
+    )
 
     p_cache = sub.add_parser("cache", help="docs/cache/ store: architecture/contract/module summaries")
     p_cache.add_argument("action", choices=("build", "status", "clear"))
@@ -236,7 +241,10 @@ def cmd_gate(args):
 def cmd_context(args):
     state = state_mod.load()
     phase = args.phase or state["phase"]
-    result = context_mod.build_pack(phase, refresh=args.refresh)
+    if args.for_fix:
+        result = context_mod.build_repair_pack(phase)
+    else:
+        result = context_mod.build_pack(phase, refresh=args.refresh)
     print(result["message"])
     return 0 if result["ok"] else 1
 
