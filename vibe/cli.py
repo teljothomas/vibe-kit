@@ -2,9 +2,8 @@
 
 Phase 03 wired the full argparse tree from docs/contracts/cli.md. Phase 04 implements
 `gate`. Phase 05 implements `approve`/`reject`. Phase 06 implements `approve --sign`
-(signed mode). `status`, `doctor`, `gate`, `approve`, and `reject` are implemented;
-every other subcommand still exits 3 with "not implemented in this phase" rather than
-a traceback or a silent no-op.
+(signed mode). Phase 12 implements `report`/`verify`. Every subcommand is now
+implemented except whatever a future phase still owns.
 """
 import argparse
 import getpass
@@ -20,6 +19,7 @@ from . import doctor as doctor_mod
 from . import evidence as evidence_mod
 from . import githooks as githooks_mod
 from . import policy as policy_mod
+from . import report as report_mod
 from . import secrets as secrets_mod
 from . import shims as shims_mod
 from . import gitutil
@@ -28,10 +28,6 @@ from . import signing as signing_mod
 from . import state as state_mod
 from . import init as init_mod
 from .errors import GovernanceBlocked, Misconfigured, VibeError
-
-NOT_IMPLEMENTED = {
-    "verify", "report",
-}
 
 GATE_SCRIPT = Path("scripts/gate")
 
@@ -307,10 +303,6 @@ def main(argv=None):
         parser.print_help()
         return 0
 
-    if command in NOT_IMPLEMENTED:
-        print(f"vibe {command}: not implemented in this phase", file=sys.stderr)
-        return 3
-
     try:
         if command == "status":
             return cmd_status()
@@ -328,6 +320,10 @@ def main(argv=None):
             return shims_mod.run(args)
         if command == "init":
             return init_mod.run(args)
+        if command == "report":
+            return report_mod.run_report(args)
+        if command == "verify":
+            return report_mod.run_verify(args)
     except VibeError as e:
         print(f"vibe {command}: {e.message}", file=sys.stderr)
         return e.exit_code

@@ -1,7 +1,5 @@
 import json
 
-import pytest
-
 from vibe import cli
 
 
@@ -20,16 +18,6 @@ def write_state(path, **overrides):
     docs.mkdir(exist_ok=True)
     (docs / "state.json").write_text(json.dumps(state))
     return state
-
-
-@pytest.mark.parametrize("argv", [
-    ["verify"],
-    ["report"],
-])
-def test_unimplemented_subcommands_exit_3(argv, capsys):
-    code = cli.main(argv)
-    assert code == 3
-    assert "not implemented in this phase" in capsys.readouterr().err
 
 
 def test_version_still_works(capsys):
