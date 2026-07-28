@@ -144,6 +144,9 @@ def build_parser():
     p_route = sub.add_parser("route", help="print the configured model id for a work stage")
     p_route.add_argument("stage", choices=router_mod.STAGES)
 
+    p_merge_check = sub.add_parser("merge-check", help="check for conflicts when merging ref into HEAD")
+    p_merge_check.add_argument("ref")
+
     return parser
 
 
@@ -564,6 +567,108 @@ def cmd_route(args):
     return 0
 
 
+_CONFLICT_RE = re.compile(r"^CONFLICT \([^)]+\): .* in (\S+)$")
+_UNSUPPORTED_FLAG_RE = re.compile(r"unknown option.*write-tree", re.IGNORECASE)
+_LEGACY_PATH_RE = re.compile(r"^\s+(?:base|our|their)\s+\d+\s+\S+\s+(\S.*)$")
+_LEGACY_SECTION_RE = re.compile(r"^(changed in both|added in remote|added in local)$")
+
+
+def cmd_merge_check(args):
+    """Check if merging args.ref into HEAD would create conflicts. Returns 0 if clean,
+    1 if conflicts exist, without modifying worktree/index/refs."""
+    try:
+        proc = subprocess.run(
+            ["git", "merge-tree", "--write-tree", "--name-only", "HEAD", args.ref],
+            capture_output=True, text=True, check=False,
+        )
+        if _UNSUPPORTED_FLAG_RE.search(proc.stderr):
+            conflicts = _legacy_merge_check(args.ref)
+        else:
+            conflicts = _parse_merge_tree_output(proc.stdout + proc.stderr)
+            if not conflicts and proc.returncode != 0:
+                # Non-conflict failure (bad ref, etc.) — surface via non-zero exit.
+                for line in (proc.stdout + proc.stderr).splitlines():
+                    if line.strip():
+                        print(line.strip())
+                        return 1
+        if not conflicts:
+            print("MERGE-OK")
+            return 0
+        for line in conflicts:
+            print(line)
+        return 1
+    except FileNotFoundError:
+        raise Misconfigured("git not found")
+
+
+def _parse_merge_tree_output(output):
+    """Extract conflicted paths from git merge-tree's textual conflict lines
+    (`CONFLICT (content): Merge conflict in <path>`), one `C <path>` per unique path,
+    sorted for determinism."""
+    paths = {m.group(1) for line in output.splitlines()
+             if (m := _CONFLICT_RE.match(line.strip()))}
+    return [f"C {path}" for path in sorted(paths)]
+
+
+def _legacy_merge_check(ref):
+    """Fallback for git too old to support `merge-tree --write-tree` (pre-2.38): use the
+    3-arg `git merge-tree <merge-base> HEAD <ref>` form and parse its "changed in both"
+    sections plus embedded <<<<<<</=======/>>>>>>> hunks for the conflicted path and
+    <=6 words of context per side."""
+    base = subprocess.run(
+        ["git", "merge-base", "HEAD", ref], capture_output=True, text=True, check=False,
+    ).stdout.strip()
+    if not base:
+        return []
+    proc = subprocess.run(
+        ["git", "merge-tree", base, "HEAD", ref], capture_output=True, text=True, check=False,
+    )
+    lines = proc.stdout.splitlines()
+
+    conflicts = []
+    path = None
+    ours, theirs = [], []
+    side = None
+    in_conflict = False
+    for line in lines:
+        if _LEGACY_SECTION_RE.match(line.strip()):
+            if path and in_conflict:
+                conflicts.append(_legacy_conflict_line(path, ours, theirs))
+            path, ours, theirs, side, in_conflict = None, [], [], None, False
+            continue
+        m = _LEGACY_PATH_RE.match(line)
+        if m:
+            path = m.group(1).strip()
+            continue
+        if line.startswith("+<<<<<<<"):
+            in_conflict = True
+            side = "ours"
+            continue
+        if line.startswith("+======="):
+            side = "theirs"
+            continue
+        if line.startswith("+>>>>>>>"):
+            side = None
+            continue
+        if line.startswith("+") and side == "ours":
+            ours += line[1:].split()
+        elif line.startswith("+") and side == "theirs":
+            theirs += line[1:].split()
+
+    if path and in_conflict:
+        conflicts.append(_legacy_conflict_line(path, ours, theirs))
+
+    return conflicts
+
+
+def _legacy_conflict_line(path, ours, theirs):
+    our_words = " ".join(ours[:6])
+    their_words = " ".join(theirs[:6])
+    if our_words or their_words:
+        return f"C {path} {our_words} / {their_words}"
+    return f"C {path}"
+
+
 def _reviewer(args):
     return getattr(args, "as_who", None) or os.environ.get("USER") \
         or os.environ.get("USERNAME") or getpass.getuser()
@@ -677,6 +782,8 @@ def main(argv=None):
             return cmd_budget(args)
         if command == "route":
             return cmd_route(args)
+        if command == "merge-check":
+            return cmd_merge_check(args)
     except Exception as e:
         print(format_traceback(e), file=sys.stderr)
         return getattr(e, "exit_code", 1)
