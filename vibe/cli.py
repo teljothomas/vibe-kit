@@ -114,6 +114,11 @@ def build_parser():
         help="build a diff-aware repair pack instead (phase contract + failing test + "
              "failure_excerpt + diff + sliced diff-touched functions)",
     )
+    p_context.add_argument(
+        "--trace", action="store_true",
+        help="with --for-fix: re-run the failing test under stdlib trace and drop every "
+             "sliced function the run never entered to its signature line (P25)",
+    )
 
     p_cache = sub.add_parser("cache", help="docs/cache/ store: architecture/contract/module summaries")
     p_cache.add_argument("action", choices=("build", "status", "clear", "answer"))
@@ -469,11 +474,15 @@ def cmd_context(args):
     state = state_mod.load()
     phase = args.phase or state["phase"]
     if args.for_fix:
-        result = context_mod.build_repair_pack(phase)
+        result = context_mod.build_repair_pack(phase, trace=args.trace)
     else:
+        if args.trace:
+            print("trace: ignored — --trace applies only to `vibe context --for-fix`")
         tier = _resolve_tier(phase, args.tier)
         result = context_mod.build_pack(phase, refresh=args.refresh, tier=tier)
     print(result["message"])
+    if result.get("advisory"):
+        print(result["advisory"])
     return 0 if result["ok"] else 1
 
 

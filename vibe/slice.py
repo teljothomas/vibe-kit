@@ -48,6 +48,32 @@ def _header_text(text, node):
     return " ".join(line.strip() for line in _header_lines(text, node)).rstrip()
 
 
+def _header_stub(text, node):
+    """The symbol's signature collapsed onto one line with an ellipsis body, original
+    indentation kept so a collapsed method still parses inside its class (P25)."""
+    lines = _header_lines(text, node)
+    if not lines:
+        return f"{' ' * node.col_offset}..."
+    indent = lines[0][:len(lines[0]) - len(lines[0].lstrip())]
+    return f"{indent}{' '.join(line.strip() for line in lines).rstrip()} ..."
+
+
+def _coverage_span(node):
+    """The lines that run only when this symbol's body runs: its body span minus the header
+    lines of any directly nested def/class, which execute at import time and would otherwise
+    make every unexecuted function look covered (P25)."""
+    body = getattr(node, "body", None)
+    if not body:
+        return set()
+    lines = set(range(body[0].lineno, node.end_lineno + 1))
+    for child in body:
+        if isinstance(child, _DEF_TYPES + (ast.ClassDef,)):
+            child_body = getattr(child, "body", None)
+            end = child_body[0].lineno - 1 if child_body else child.lineno
+            lines -= set(range(child.lineno, end + 1))
+    return lines
+
+
 def _collect_used_names(node):
     names = set()
     for n in ast.walk(node):
@@ -79,6 +105,32 @@ def _used_imports(tree, used_names, text):
     return lines
 
 
+def _select_nodes(tree, symbols):
+    """[(kind, node, methods)] in `tree.body` order — "def" for a top-level def/class named
+    by a bare symbol, "methods" for the subset of a class's methods named `Class.method`.
+    The one selection rule shared by slice_python and slice_python_by_coverage."""
+    bare = {s for s in symbols if "." not in s}
+    by_class = {}
+    for s in symbols:
+        if "." in s:
+            cls, _, meth = s.partition(".")
+            by_class.setdefault(cls, set()).add(meth)
+
+    selected = []
+    for node in tree.body:
+        if isinstance(node, _DEF_TYPES) and node.name in bare:
+            selected.append(("def", node, None))
+        elif isinstance(node, ast.ClassDef):
+            if node.name in bare:
+                selected.append(("def", node, None))
+            elif node.name in by_class:
+                wanted = by_class[node.name]
+                methods = [m for m in node.body if isinstance(m, _DEF_TYPES) and m.name in wanted]
+                if methods:
+                    selected.append(("methods", node, methods))
+    return selected
+
+
 def slice_python(text, symbols):
     """(sliced_text, ok). ok=False means: no requested symbol could be safely sliced —
     the caller should fall back to the whole file."""
@@ -90,33 +142,14 @@ def slice_python(text, symbols):
     except SyntaxError:
         return None, False
 
-    bare = {s for s in symbols if "." not in s}
-    by_class = {}
-    for s in symbols:
-        if "." in s:
-            cls, _, meth = s.partition(".")
-            by_class.setdefault(cls, set()).add(meth)
-
-    selected = []
-    used_names = set()
-    for node in tree.body:
-        if isinstance(node, _DEF_TYPES) and node.name in bare:
-            selected.append(("def", node, None))
-            used_names |= _collect_used_names(node)
-        elif isinstance(node, ast.ClassDef):
-            if node.name in bare:
-                selected.append(("def", node, None))
-                used_names |= _collect_used_names(node)
-            elif node.name in by_class:
-                wanted = by_class[node.name]
-                methods = [m for m in node.body if isinstance(m, _DEF_TYPES) and m.name in wanted]
-                if methods:
-                    selected.append(("methods", node, methods))
-                    for m in methods:
-                        used_names |= _collect_used_names(m)
-
+    selected = _select_nodes(tree, symbols)
     if not selected:
         return None, False
+
+    used_names = set()
+    for kind, node, methods in selected:
+        for n in (methods if kind == "methods" else [node]):
+            used_names |= _collect_used_names(n)
 
     parts = []
     imports = _used_imports(tree, used_names, text)
@@ -138,6 +171,70 @@ def slice_python(text, symbols):
     except SyntaxError:
         return None, False
     return sliced, True
+
+
+def slice_python_by_coverage(text, symbols, executed_lines):
+    """(sliced_text, ok, collapsed). slice_python's selection intersected with the lines a
+    traced run actually executed (P25): a selected symbol whose body ran zero traced lines
+    drops to its signature line; the rest keep their bodies. `collapsed` is the sorted list
+    of qualified names that dropped. Like every slice here, the result still parses."""
+    symbols = {s for s in symbols if s}
+    if not symbols:
+        return None, False, []
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None, False, []
+
+    selected = _select_nodes(tree, symbols)
+    if not selected:
+        return None, False, []
+
+    executed = set(executed_lines)
+    kept, collapsed, used_names = [], [], set()
+    for kind, node, methods in selected:
+        if kind == "def":
+            if _coverage_span(node) & executed:
+                kept.append(("full", node, None))
+                used_names |= _collect_used_names(node)
+            else:
+                kept.append(("stub", node, None))
+                collapsed.append(node.name)
+        else:
+            entries = []
+            for m in methods:
+                if _coverage_span(m) & executed:
+                    entries.append(("full", m))
+                    used_names |= _collect_used_names(m)
+                else:
+                    entries.append(("stub", m))
+                    collapsed.append(f"{node.name}.{m.name}")
+            kept.append(("methods", node, entries))
+
+    parts = []
+    imports = _used_imports(tree, used_names, text)
+    if imports:
+        parts.append("\n".join(imports))
+    for kind, node, entries in kept:
+        if kind == "full":
+            src = ast.get_source_segment(text, node, padded=True)
+            if src:
+                parts.append(src)
+        elif kind == "stub":
+            parts.append(_header_stub(text, node))
+        else:
+            bodies = [
+                ast.get_source_segment(text, m, padded=True) if how == "full" else _header_stub(text, m)
+                for how, m in entries
+            ]
+            parts.append("\n".join([_header_text(text, node)] + [b for b in bodies if b]))
+
+    sliced = "\n\n".join(parts).rstrip() + "\n"
+    try:
+        ast.parse(sliced)
+    except SyntaxError:
+        return None, False, []
+    return sliced, True, sorted(collapsed)
 
 
 def _iter_signature_nodes(tree):

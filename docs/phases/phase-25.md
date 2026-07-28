@@ -1,6 +1,6 @@
 # Phase 25 — Coverage-sliced repair packs (stdlib trace)
 Model: sonnet (claude-sonnet-5)
-Read: vibe/context.py, vibe/slice.py, vibe/gitutil.py, scripts/gate
+Read: vibe/context.py, vibe/slice.py, vibe/gitutil.py, vibe/cli.py, scripts/gate
 Build: `vibe context --for-fix --trace`: parse the failing test id from the last gate
   line (G-grammar, P19); re-run exactly that one test under stdlib
   trace.Trace(count=1, trace=0); write the executed-lines map to

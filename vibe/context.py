@@ -13,7 +13,11 @@ import ast
 import fnmatch
 import hashlib
 import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -500,7 +504,93 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
 
 REPAIR_MAX_BYTES = 4000
 EVIDENCE_DIR = Path("docs/evidence")
+COVERAGE_DIR = Path("docs/cache")
+TRACE_TIMEOUT_SEC = 300
 _TEST_PATH_RE = re.compile(r"tests/\S+\.py")
+_TEST_ID_RE = re.compile(r"(\S+\.py)::(\S+)")
+
+# Runs in a child interpreter so nothing here touches the parent's sys.settrace, its import
+# state, or its exit code. `pytest` is imported inside the child only — `vibe` itself stays
+# stdlib-only (invariant 5), and a project without pytest just exits 3 and falls back to P15.
+_TRACE_DRIVER = r'''
+import json, os, sys, trace
+
+test_id, out_path = sys.argv[1], sys.argv[2]
+try:
+    import pytest
+except ImportError:
+    sys.exit(3)
+
+tracer = trace.Trace(count=1, trace=0, ignoredirs=[sys.prefix, sys.exec_prefix])
+code = []
+tracer.runfunc(lambda: code.append(pytest.main([test_id, "-q", "-p", "no:cacheprovider"])))
+# 0 = passed, 1 = failed. Anything else (no tests collected, usage error, internal error)
+# means the id never ran, so its counts describe nothing.
+if not code or int(code[0]) not in (0, 1):
+    sys.exit(4)
+
+root = os.path.realpath(os.getcwd())
+executed = {}
+for (filename, lineno), hits in tracer.results().counts.items():
+    if not hits:
+        continue
+    try:
+        rel = os.path.relpath(os.path.realpath(filename), root)
+    except ValueError:
+        continue
+    if rel.startswith(os.pardir):
+        continue
+    executed.setdefault(rel.replace(os.sep, "/"), set()).add(lineno)
+
+with open(out_path, "w", encoding="utf-8") as f:
+    json.dump({p: sorted(v) for p, v in sorted(executed.items())}, f)
+'''
+
+
+def _parse_test_id(gate_line):
+    """`path.py::name` out of a gate line, in either shape it comes in: the G-grammar's
+    `G-FAIL <label> <test-id> — <reason>` (P19) or pytest's own `FAILED <test-id> - <reason>`
+    summary. None when there is no id, or its file no longer exists — either way there is
+    nothing runnable to trace."""
+    m = _TEST_ID_RE.search(gate_line or "")
+    if not m or not Path(m.group(1)).is_file():
+        return None
+    return m.group(0)
+
+
+def _trace_failing_test(phase, test_id):
+    """({path: {executed lines}}, advisory). Re-runs exactly `test_id` under stdlib
+    trace.Trace(count=1, trace=0) and writes docs/cache/coverage-phase-NN.json. Every failure
+    mode — no pytest, a run that never collected, a timeout, an empty map — returns ({}, one
+    advisory line) so the caller falls back to P15. Tracing never fails a pack build."""
+    fd, tmp_path = tempfile.mkstemp(prefix="vibe-trace-", suffix=".json")
+    os.close(fd)
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", _TRACE_DRIVER, test_id, tmp_path],
+            capture_output=True, text=True, timeout=TRACE_TIMEOUT_SEC,
+        )
+        if proc.returncode != 0:
+            return {}, f"trace: unavailable — tracing `{test_id}` exited {proc.returncode}; P15 slices used"
+        raw = json.loads(Path(tmp_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return {}, f"trace: unavailable — {type(exc).__name__} tracing `{test_id}`; P15 slices used"
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+    executed = {p: set(lines) for p, lines in raw.items() if lines}
+    if not executed:
+        return {}, f"trace: unavailable — no executed lines recorded for `{test_id}`; P15 slices used"
+
+    COVERAGE_DIR.mkdir(parents=True, exist_ok=True)
+    (COVERAGE_DIR / f"coverage-phase-{phase}.json").write_text(
+        json.dumps({
+            "schema": 1, "phase": phase, "test_id": test_id,
+            "files": {p: sorted(lines) for p, lines in sorted(executed.items())},
+        }, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return executed, None
 
 
 def _cap_lines(text, max_lines=SLICE_MAX_LINES):
@@ -513,10 +603,14 @@ def _cap_lines(text, max_lines=SLICE_MAX_LINES):
     return "\n".join(lines[:max_lines]) + f"\n... ({omitted} more lines omitted)"
 
 
-def build_repair_pack(phase, *, out_dir=None):
+def build_repair_pack(phase, *, out_dir=None, trace=False):
     """Build docs/phases/phase-NN.repair.md: phase contract + failing test + failure_excerpt
     + the diff since the phase's base sha + only the diff-touched functions, sliced. Meant to
-    follow a red gate instead of re-reading the source (BUILD_PLAN.md P15)."""
+    follow a red gate instead of re-reading the source (BUILD_PLAN.md P15).
+
+    trace=True (P25) additionally re-runs the failing test under stdlib trace and drops every
+    sliced function the run never entered to its signature line. Any trace failure falls back
+    to the P15 pack, byte for byte, and reports why on the `advisory` key."""
     out_dir = Path(out_dir) if out_dir else PHASES_DIR
     phase_file = PHASES_DIR / f"phase-{phase}.md"
     if not phase_file.exists():
@@ -540,6 +634,15 @@ def build_repair_pack(phase, *, out_dir=None):
         test_files[0] if test_files else None
     )
 
+    executed_map, advisory = {}, None
+    if trace:
+        test_id = _parse_test_id(failure_excerpt)
+        if test_id is None:
+            advisory = "trace: unavailable — no runnable test id in the gate line; P15 slices used"
+        else:
+            executed_map, advisory = _trace_failing_test(phase, test_id)
+    traced = bool(executed_map)
+
     line_ranges = gitutil.changed_line_ranges(base_sha) if usable_base else {}
     slice_blocks = []
     for path_str in diff_files:
@@ -552,9 +655,14 @@ def build_repair_pack(phase, *, out_dir=None):
         symbols = slice_mod.symbols_at_lines(text, ranges)
         if not symbols:
             continue
-        sliced, ok = slice_mod.slice_python(text, symbols)
+        if traced:
+            sliced, ok, _ = slice_mod.slice_python_by_coverage(text, symbols, executed_map.get(path_str, ()))
+            label = f"{path_str} (sliced — diff-touched, coverage-filtered)"
+        else:
+            sliced, ok = slice_mod.slice_python(text, symbols)
+            label = f"{path_str} (sliced — diff-touched)"
         if ok:
-            slice_blocks.append(_fence(f"{path_str} (sliced — diff-touched)", sliced))
+            slice_blocks.append(_fence(label, sliced))
 
     parts = [
         f"# Repair pack — phase {phase}",
@@ -579,4 +687,5 @@ def build_repair_pack(phase, *, out_dir=None):
     return {
         "ok": True, "message": f"{out_path} ({size} bytes)", "path": str(out_path),
         "size_bytes": size, "under_target": size <= REPAIR_MAX_BYTES,
+        "traced": traced, "advisory": advisory,
     }

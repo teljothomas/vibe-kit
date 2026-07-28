@@ -429,3 +429,30 @@ supersede a prior decision.
   (`vibe`/`vibe@localhost`) rather than reading `user.name`/`user.email`, so a checkpoint
   never fails in a repo where those aren't configured — same reasoning as Phase 00's
   dev-tooling carve-out above, applied to a git plumbing call instead of a pip package.
+- 2026-07-28 — Phase 25 `Read:`-line fix: added `vibe/cli.py` to phase-25.md's `Read:` line.
+  The Build line's deliverable is a new `--trace` flag on `vibe context --for-fix`, whose
+  argument parsing and dispatch live in `cli.py`; the phase cannot be built without it, so
+  amending the line beats another "read outside Read:" process note (P14/15/16/17/20 above).
+- 2026-07-28 — Phase 25: the fallback advisory line is printed by `vibe context`, never
+  written into the pack. The Build line asks for "one advisory line" on every fallback path
+  while the Accept line requires that path's output to be "byte-identical to P15's" — both
+  hold only if the advisory is console output and the pack file is untouched. Returned on the
+  result dict's new `advisory` key (with `traced`), so the fallback pack is byte-for-byte P15
+  and a caller can still say why.
+- 2026-07-28 — Phase 25: "a sliced function with zero executed lines drops to its signature
+  line" is measured against the symbol's *body* span, minus the header lines of any directly
+  nested def/class (`slice.py::_coverage_span`). A `def` statement executes at import, so
+  `trace` records the header line of every function in a module the failing test merely
+  imports — measuring against the whole node span would report all three fixture functions as
+  covered and the feature would filter nothing. The collapsed form is the signature plus
+  ` ...`, not a bare `def foo():`, so the emitted block still parses under `ast.parse` —
+  slice.py's standing contract for every slice it produces.
+- 2026-07-28 — Phase 25: the traced run happens in a child interpreter (`python -c` driver in
+  `context.py::_TRACE_DRIVER`), not in-process. `trace.Trace` installs `sys.settrace` and the
+  test framework runs arbitrary project code, neither of which belongs inside a `vibe context`
+  process; the child also keeps `pytest` out of `vibe`'s own imports (invariant 5 — a project
+  with no pytest exits 3 and falls back). Runs whose pytest exit code is not 0 or 1 (nothing
+  collected, usage error, internal error) are treated as errors, since their counts describe a
+  run that never happened. `slice.py`'s node selection was factored into `_select_nodes` and is
+  now shared by `slice_python` and `slice_python_by_coverage` — same selection, different
+  rendering; `slice_python`'s output is unchanged.
