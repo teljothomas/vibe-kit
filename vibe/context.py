@@ -166,14 +166,15 @@ def _module_cache_names(build_targets):
     return names
 
 
-def _render_header(phase, pack_max_bytes, dropped, stale_names):
+def _render_footer(pack_max_bytes, dropped, stale_names, built_at):
+    """Run metadata, including the only non-deterministic value (built_at), pinned to the
+    end of the pack so the stable prefix (P18: sections 1-3) never shifts between runs."""
     lines = [
-        f"# Context pack — phase {phase}",
-        f"built_at: {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
-        "built_by: vibe context",
         f"pack_max_bytes: {pack_max_bytes}",
         f"dropped: {[_PRIORITY_NAMES[p] for p in dropped]}",
         f"stale_cache: {sorted(stale_names)}",
+        "built_by: vibe context",
+        f"built_at: {built_at}",
         "",
     ]
     return "\n".join(lines)
@@ -217,11 +218,10 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         label = f"{name} (stale)" if stale else name
         return f"### {label}\n{content}\n"
 
-    cache_blocks = [b for b in (
-        [_cache_block(n) for n in ["architecture", "contracts"] + _module_cache_names(build_targets)]
-    ) if b]
-    if not cache_blocks:
-        cache_blocks = ["_(no cache entries built — run `vibe cache build`)_\n"]
+    contract_invariant_blocks = [b for b in (_cache_block("contracts"), _cache_block("architecture")) if b]
+    module_summary_blocks = [b for n in _module_cache_names(build_targets) if (b := _cache_block(n))]
+    if not contract_invariant_blocks and not module_summary_blocks:
+        contract_invariant_blocks = ["_(no cache entries built — run `vibe cache build`)_\n"]
 
     risk_rows = _matching_risks(already)
 
@@ -251,24 +251,37 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
 
     risk_blocks = ["\n".join(f"- {row}" for row in risk_rows) + "\n"] if risk_rows else []
 
-    section_defs = [
+    # Stability order (P18): (1-2) cached, slow-changing summaries; (3) this phase's own
+    # contract text; (4) everything that embeds live file content, plus all run metadata.
+    # A target file's edits therefore only ever change the pack from section 4 onward.
+    tail_defs = [
         (1, "Read: targets", read_blocks),
         (2, "Build: targets", build_blocks),
         (3, "Related tests", test_blocks),
         (4, "Direct imports (sliced to the symbols used)", import_blocks),
-        (5, "Cached summaries", cache_blocks),
         (6, "Risks", risk_blocks),
     ]
-    contract_block = f"## Phase contract\n```\n{phase_text}```\n"
+    phase_file_block = f"## 3. Phase file\n```\n{phase_text}```\n"
+    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     dropped = []
     included = {1, 2, 3, 4, 5, 6}
     full, size = "", 0
     while True:
-        parts = [_render_header(phase, pack_max_bytes, dropped, stale_names), contract_block]
-        for priority, title, blocks in section_defs:
-            if priority in included and blocks:
-                parts.append(f"## {priority}. {title}\n" + "".join(blocks))
+        parts = [f"# Context pack — phase {phase}\n"]
+        if 5 in included and contract_invariant_blocks:
+            parts.append("## 1. Contracts and invariants\n" + "".join(contract_invariant_blocks))
+        if 5 in included and module_summary_blocks:
+            parts.append("## 2. Architecture and module summaries\n" + "".join(module_summary_blocks))
+        parts.append(phase_file_block)
+        tail = [
+            f"### {title}\n" + "".join(blocks)
+            for priority, title, blocks in tail_defs
+            if priority in included and blocks
+        ]
+        if tail:
+            parts.append("## 4. Volatile tail\n" + "".join(tail))
+        parts.append(_render_footer(pack_max_bytes, dropped, stale_names, built_at))
         full = "\n".join(parts)
         size = len(full.encode("utf-8"))
         if size <= pack_max_bytes or not included:

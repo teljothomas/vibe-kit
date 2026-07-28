@@ -1,5 +1,5 @@
 {
-  "phase": "17",
+  "phase": "18",
   "status": "approved",
   "log": [
     {
@@ -183,15 +183,40 @@
       "approved_by": null,
       "approved_at": null,
       "signature": null
+    },
+    {
+      "phase": "18",
+      "gate": "PASS phase-18 1/1",
+      "deviations": [
+        "docs/state.json",
+        "scripts/gate",
+        "vibe/context.py"
+      ],
+      "commit": "a317d2b",
+      "evidence": "docs/evidence/phase-18.json",
+      "approved_by": "(gate:off)",
+      "approved_at": "2026-07-28T10:14:26Z",
+      "signature": null
+    },
+    {
+      "phase": "18",
+      "gate": "PASS phase-18 1/1",
+      "deviations": [
+        "docs/state.json",
+        "scripts/gate",
+        "vibe/context.py"
+      ],
+      "commit": "a317d2b",
+      "evidence": "docs/evidence/phase-18.json",
+      "approved_by": null,
+      "approved_at": null,
+      "signature": null
     }
   ],
   "active_deviations": [
-    "docs/decisions.md",
     "docs/state.json",
-    "plugins/vibe-kit/skills/next/SKILL.md",
     "scripts/gate",
-    "vibe/cli.py",
-    "vibe/report.py"
+    "vibe/context.py"
   ],
   "resolved_deviations": [],
   "next": "",

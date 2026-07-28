@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "phase": "18",
+  "started_at": "2026-07-28T10:16:03Z",
+  "completed_at": "2026-07-28T10:16:25Z",
+  "agent": {
+    "client": "claude-code",
+    "model": "unknown",
+    "source": "claude-code-transcript"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 18",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-18 1/1"
+  },
+  "diff": {
+    "base": "a317d2b",
+    "head": "uncommitted",
+    "files_changed": 3,
+    "insertions": 48,
+    "deletions": 21,
+    "files": [
+      "docs/state.json",
+      "scripts/gate",
+      "vibe/context.py"
+    ]
+  },
+  "declared_build": [],
+  "deviations": [
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/context.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}
