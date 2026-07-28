@@ -1,0 +1,23 @@
+{
+  "phase": "17",
+  "mode": {
+    "token_budget": "advisory",
+    "model_route": "advisory"
+  },
+  "budget": {
+    "phase": "17",
+    "stage": null,
+    "budget": null,
+    "spent": 20425033,
+    "remaining": null,
+    "source": "claude-code-transcript",
+    "over_budget": false,
+    "proxy_bytes": null
+  },
+  "route": {
+    "stage": null,
+    "configured_model": null,
+    "attributed_model": null,
+    "on_route": null
+  }
+}

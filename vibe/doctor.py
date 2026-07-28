@@ -1,5 +1,7 @@
 """`vibe doctor` — verify the whole install, one line per check (BUILD_PLAN.md
-Phase 03, invariant 10 for the resident-instruction budget)."""
+Phase 03, invariant 10 for the resident-instruction budget; Phase 17 adds the
+invariant-11 duplication audit)."""
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +18,8 @@ DEFAULT_RESIDENT_LIMITS = {
     "claude_md_lines": 20,
     "skill_md_lines": 60,
 }
+
+MIN_DUP_LINE_LEN = 12
 
 
 def _pass_fail(label, ok, detail=""):
@@ -82,6 +86,68 @@ def _resident_line(path, cap):
     return _pass_fail("resident", True, f"{path} {n}/{cap} lines")[0]
 
 
+def _normalize_line(line):
+    return re.sub(r"\s+", " ", line.strip()).lower()
+
+
+def _protocol_files():
+    """Files that are a designated 'protocol' home under invariant 11: AGENTS.md, CLAUDE.md,
+    and SKILL.md. Two directories are deliberately excluded, both because their whole job is
+    to *be* a faithful copy rather than an independent restatement:
+    `plugins/*/templates/**` are self-contained seeds `vibe init` copies out to bootstrap
+    *other* repos, not this repo's own governance surface. Generated shims
+    (`.cursor/rules/session.mdc`, `.windsurfrules`, etc., from `vibe/shims.py`) are
+    mechanically projected from AGENTS.md for tools with no delegation mechanism of their
+    own -- flagging that projection as "duplication" would fire in every real vibe-kit
+    project the moment `vibe shims`/`vibe init` runs (confirmed: it broke
+    tests/phase11/test_init.py's "vibe doctor passes in a fresh project" assertion)."""
+    files = [p for p in (Path("AGENTS.md"), Path("CLAUDE.md")) if p.exists()]
+    files += [p for p in sorted(Path(".").glob("**/SKILL.md")) if "templates" not in p.parts]
+    return files
+
+
+def _phase_files():
+    return sorted(Path("docs/phases").glob("phase-*.md"))
+
+
+def find_duplicated_rules():
+    """[(normalized_line, [file, ...]), ...] for every line that appears in more than one
+    scanned file, unless every occurrence is confined to phase files alone. Phase files are
+    each other's expected home for task scope (invariant 11) and routinely reuse the same
+    boilerplate phrasing ("Mock: nothing", "fixtures in tmp_path") across phases without
+    that being a governance-rule duplication; a line only counts once it also lands in a
+    protocol home (AGENTS.md/CLAUDE.md/SKILL.md) shared with another file."""
+    protocol = _protocol_files()
+    scope = _phase_files()
+    scope_names = {str(p) for p in scope}
+
+    seen = {}
+    for f in protocol + scope:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            norm = _normalize_line(line)
+            if len(norm) < MIN_DUP_LINE_LEN:
+                continue
+            seen.setdefault(norm, set()).add(str(f))
+
+    dupes = [
+        (line, sorted(files)) for line, files in seen.items()
+        if len(files) > 1 and not files <= scope_names
+    ]
+    return sorted(dupes)
+
+
+def check_duplication():
+    dupes = find_duplicated_rules()
+    if not dupes:
+        return [_pass_fail("duplication", True, "no rule stated in more than one governance home")[0]]
+    return [
+        # ascii(): a matched line can carry arbitrary repo prose (arrows, em-dashes, curly
+        # quotes); printing it raw crashes `vibe doctor` on a cp1252 Windows console.
+        _warn("duplication", f"{ascii(line)} duplicated in {', '.join(files)}")
+        for line, files in dupes
+    ]
+
+
 def check_resident_budget(config):
     limits = dict(DEFAULT_RESIDENT_LIMITS)
     limits.update(config.get("efficiency", {}).get("resident_limits", {}))
@@ -100,9 +166,10 @@ def run(strict=False):
 
     WARNs never fail the exit code by default; only FAIL does. `strict` (the
     release check, phase-13.md) escalates install-completeness WARNs — hooks,
-    resident budget — to FAIL. Signing stays exempt: it's the opt-in `signed`
-    governance mode (README), not something a default (`human_gate: off`)
-    release is incomplete without.
+    resident budget, duplicated governance rules (invariant 11, phase-17.md) —
+    to FAIL. Signing stays exempt: it's the opt-in `signed` governance mode
+    (README), not something a default (`human_gate: off`) release is
+    incomplete without.
     """
     config = governance_mod.load()
     lines = []
@@ -115,7 +182,7 @@ def run(strict=False):
 
     lines.append(check_signing(config))
 
-    for line in (check_hooks_installed(), *check_resident_budget(config)):
+    for line in (check_hooks_installed(), *check_resident_budget(config), *check_duplication()):
         if strict and line.startswith("WARN"):
             line = "FAIL" + line[len("WARN"):]
             failed = True

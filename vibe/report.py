@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import efficiency as efficiency_mod
 from . import gitutil
 from . import governance as governance_mod
 from . import signing as signing_mod
@@ -189,7 +190,23 @@ def render_markdown(report):
         for key, value in r["extra"].items():
             if value:
                 lines.append(f"  - {key}: {value}")
+    if "efficiency" in report:
+        lines += _render_efficiency_md(report["efficiency"])
     return "\n".join(lines) + "\n"
+
+
+def _render_efficiency_md(efficiency):
+    considered = ", ".join(efficiency["phases_considered"]) or "—"
+    lines = [
+        "", "## efficiency", "",
+        f"phases considered: {considered}", "",
+        "| metric | value | unit | source | note |",
+        "|---|---|---|---|---|",
+    ]
+    for name, m in efficiency["metrics"].items():
+        value = "unmeasured" if m["value"] is None else m["value"]
+        lines.append(f"| {name} | {value} | {m['unit']} | {m['source']} | {m['note']} |")
+    return lines
 
 
 def _html_extra_rows(extra):
@@ -198,6 +215,22 @@ def _html_extra_rows(extra):
         f'{html_mod.escape(str(value))}</td></tr>'
         for key, value in extra.items() if value
     )
+
+
+def _render_efficiency_html(efficiency):
+    considered = html_mod.escape(", ".join(efficiency["phases_considered"]) or "—")
+    rows = []
+    for name, m in efficiency["metrics"].items():
+        value = "unmeasured" if m["value"] is None else m["value"]
+        cells = (name, value, m["unit"], m["source"], m["note"])
+        rows.append("<tr>" + "".join(f"<td>{html_mod.escape(str(c))}</td>" for c in cells) + "</tr>")
+    return f"""<h2>efficiency</h2>
+<p>phases considered: {considered}</p>
+<table>
+<tr><th>metric</th><th>value</th><th>unit</th><th>source</th><th>note</th></tr>
+{''.join(rows)}
+</table>
+"""
 
 
 def render_html(report):
@@ -209,6 +242,7 @@ def render_html(report):
             "<tr>" + "".join(f"<td>{html_mod.escape(str(c))}</td>" for c in cells) + "</tr>"
             + _html_extra_rows(r["extra"])
         )
+    efficiency_html = _render_efficiency_html(report["efficiency"]) if "efficiency" in report else ""
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>vibe report</title>
 <style>
@@ -226,6 +260,7 @@ current phase: {html_mod.escape(str(report['current_phase']))} ({html_mod.escape
 <tr><th>phase</th><th>gate</th><th>deviations</th><th>agent</th><th>approver</th><th>signature</th></tr>
 {''.join(rows)}
 </table>
+{efficiency_html}
 </body></html>
 """
 
@@ -235,6 +270,8 @@ RENDERERS = {"md": render_markdown, "json": render_json, "html": render_html}
 
 def run_report(args):
     report = build_report()
+    if getattr(args, "efficiency", False):
+        report["efficiency"] = efficiency_mod.build_report()
     fmt = args.format or "md"
     content = RENDERERS[fmt](report)
     if args.out:

@@ -328,3 +328,39 @@ supersede a prior decision.
   companion changes (the efficiency DEFAULTS block; the `vibe gate`/`budget`/`route` wiring
   the Build line explicitly describes), same acknowledgment as the Phase 14/15 process notes
   above.
+- 2026-07-28 — Phase 17: the invariant-11 duplication audit's scan set is AGENTS.md,
+  CLAUDE.md, and `**/SKILL.md`, cross-checked against each other and against
+  `docs/phases/phase-NN.md`. Two categories the phase text also names are deliberately
+  excluded, both because their whole job is to *be* a faithful copy rather than an
+  independent restatement: `plugins/*/templates/**` (self-contained seeds `vibe init` copies
+  out to bootstrap *other* repos, not this repo's own governance surface) and generated
+  shims (`vibe/shims.py`'s `.cursor/rules/session.mdc`, `.windsurfrules`, etc., which are
+  mechanically projected from AGENTS.md for tools with no delegation mechanism of their own).
+  This isn't hypothetical: including shims broke `tests/phase11/test_init.py`'s "`vibe
+  doctor` passes in a freshly-scaffolded project" assertion for real, because every project
+  `vibe init` scaffolds generates shims that verbatim-mirror AGENTS.md by design — the audit
+  was flagging its own solution as the problem. Phase-file-to-phase-file-only matches are
+  also suppressed (phase files are each other's expected home for task scope, not a protocol
+  home, and routinely reuse boilerplate phrasing like "Mock: nothing" across phases).
+- 2026-07-28 — Phase 17: the duplication audit found a real instance of exactly what it's
+  built to catch — the reply-format block (`built:`/`gate:`/`next:`) was stated verbatim in
+  both `AGENTS.md` and `plugins/vibe-kit/skills/next/SKILL.md`. Fixed by having
+  `next/SKILL.md` point at AGENTS.md's format instead of restating it (same pattern
+  `CLAUDE.md` already used), so `vibe doctor --strict` — required by this phase's own
+  `Gate:` line — passes against this repo's real files, not only against test fixtures. This
+  file is outside the phase's `Read:`/`Build:` line but the edit is the audit's own accept
+  criterion ("finds any rule you deliberately paste twice") applied for real.
+- 2026-07-28 — Phase 17: `vibe/cli.py` (outside the `Read:` line) gained a `--efficiency`
+  flag on `report` and `scripts/gate` gained the phase-17 entry — both required companion
+  wiring the Build/Gate lines describe but don't name as file paths, same acknowledgment as
+  the Phase 14/15/16 process notes above. `vibe/report.py` (on the `Read:` line) needed a
+  small change after all — two renderer functions plus `run_report` wiring for the new
+  `--efficiency` section — because P12's per-phase "extra" rendering only covers a single
+  phase's evidence, not a ledger-wide report section; `evidence.py`'s declared-build matcher
+  flags it as a deviation anyway since the Build line names it `report.py`, not
+  `vibe/report.py`, a literal-token mismatch rather than an actual scope issue.
+- 2026-07-28 — Phase 17: `check_duplication()`'s WARN text runs matched lines through
+  `ascii()` rather than printing them raw — a duplicate line can carry arbitrary repo prose
+  (arrows, em-dashes, curly quotes), and printing that raw crashed `vibe doctor` with
+  `UnicodeEncodeError` on a cp1252 Windows console (found via the same phase-11 regression
+  test above).

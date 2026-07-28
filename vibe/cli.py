@@ -73,6 +73,10 @@ def build_parser():
     )
     p_report.add_argument("--format", choices=("md", "json", "html"))
     p_report.add_argument("--out")
+    p_report.add_argument(
+        "--efficiency", action="store_true",
+        help="add a ledger-wide efficiency metrics section (P17)",
+    )
 
     p_hooks = sub.add_parser("hooks", help="git hook tier")
     p_hooks.add_argument("action", choices=("install", "uninstall"))

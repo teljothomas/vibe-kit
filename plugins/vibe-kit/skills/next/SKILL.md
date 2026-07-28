@@ -25,14 +25,7 @@ Pending amendment: !`ls docs/phases/*-amend.md 2>/dev/null || echo none`
 3. Write the phase's deliverables. Final code, once. No stubs, no full-file rewrites.
 4. Run the `Gate:` command. Read the exit code and at most one failure line.
 5. On pass, the gate appends the log entry to `docs/state.json`. Commit with a one-line message.
-6. Reply in this form, nothing more:
-
-```
-built: <deliverables>
-gate:  <pass|fail + one line>
-next:  <phase N+1 name>
-```
-
-Then tell the user to `/clear` before the next phase.
+6. Reply using AGENTS.md's reply format, nothing more, then tell the user to `/clear`
+   before the next phase.
 
 Anything outside the `Read:` line goes to `vibe-kit:explorer` subagent.

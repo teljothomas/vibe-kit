@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "phase": "17",
+  "started_at": "2026-07-28T06:38:27Z",
+  "completed_at": "2026-07-28T06:39:15Z",
+  "agent": {
+    "client": "claude-code",
+    "model": "unknown",
+    "source": "claude-code-transcript"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 17",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-17 2/2"
+  },
+  "diff": {
+    "base": "880f001",
+    "head": "uncommitted",
+    "files_changed": 7,
+    "insertions": 174,
+    "deletions": 19,
+    "files": [
+      "docs/decisions.md",
+      "docs/state.json",
+      "plugins/vibe-kit/skills/next/SKILL.md",
+      "scripts/gate",
+      "vibe/cli.py",
+      "vibe/doctor.py",
+      "vibe/report.py"
+    ]
+  },
+  "declared_build": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "SKILL.md",
+    "report.py",
+    "vibe/doctor.py",
+    "vibe/efficiency.py"
+  ],
+  "deviations": [
+    "docs/decisions.md",
+    "docs/state.json",
+    "plugins/vibe-kit/skills/next/SKILL.md",
+    "scripts/gate",
+    "vibe/cli.py",
+    "vibe/report.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}
