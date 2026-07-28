@@ -7,6 +7,7 @@ Accepted top-level blocks:
   max_insertions:     int
   token_budget:    mapping {per_phase: int, total: int}  (parsed, unused until P16)
   models:          mapping {allowed: list, default: str}  (parsed, unused until P16)
+  module_roots:    list of path strings (parsed, unused until P14's cache builder)
 
 Any construct outside this subset → sys.exit(3) with one line naming the line.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 PolicyResult = namedtuple("PolicyResult", ["violations", "requires_human"])
 
 _SCALAR_KEYS = {"max_files_changed", "max_insertions"}
-_LIST_KEYS = {"require_human", "banned_deps"}
+_LIST_KEYS = {"require_human", "banned_deps", "module_roots"}
 _MAP_KEYS = {"token_budget", "models"}
 _ALL_KEYS = _SCALAR_KEYS | _LIST_KEYS | _MAP_KEYS
 
@@ -28,6 +29,7 @@ _MODELS_KEYS = {"allowed", "default"}
 DEFAULT_POLICY = {
     "require_human": [],
     "banned_deps": [],
+    "module_roots": [],
     "max_files_changed": None,
     "max_insertions": None,
     "token_budget": {},
@@ -92,6 +94,7 @@ def _parse(text):
     # Deep-copy mutable defaults
     result["require_human"] = list(result["require_human"])
     result["banned_deps"] = list(result["banned_deps"])
+    result["module_roots"] = list(result["module_roots"])
     result["token_budget"] = dict(result["token_budget"])
     result["models"] = dict(result["models"])
 

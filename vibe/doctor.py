@@ -95,11 +95,14 @@ def check_resident_budget(config):
     return lines
 
 
-def run():
+def run(strict=False):
     """Return (lines, exit_code) — one line per check, exit 1 if any check FAILs.
 
-    WARNs (missing optional install steps, over-budget resident files) never
-    fail the exit code; only FAIL does.
+    WARNs never fail the exit code by default; only FAIL does. `strict` (the
+    release check, phase-13.md) escalates install-completeness WARNs — hooks,
+    resident budget — to FAIL. Signing stays exempt: it's the opt-in `signed`
+    governance mode (README), not something a default (`human_gate: off`)
+    release is incomplete without.
     """
     config = governance_mod.load()
     lines = []
@@ -111,7 +114,11 @@ def run():
         failed = failed or not ok
 
     lines.append(check_signing(config))
-    lines.append(check_hooks_installed())
-    lines.extend(check_resident_budget(config))
+
+    for line in (check_hooks_installed(), *check_resident_budget(config)):
+        if strict and line.startswith("WARN"):
+            line = "FAIL" + line[len("WARN"):]
+            failed = True
+        lines.append(line)
 
     return lines, (1 if failed else 0)

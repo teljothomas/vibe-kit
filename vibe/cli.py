@@ -75,7 +75,8 @@ def build_parser():
     p_shims = sub.add_parser("shims", help="generate per-tool config")
     p_shims.add_argument("--check", action="store_true", help="exit 1 if a shim has drifted from AGENTS.md")
 
-    sub.add_parser("doctor", help="verify the whole install")
+    p_doctor = sub.add_parser("doctor", help="verify the whole install")
+    p_doctor.add_argument("--strict", action="store_true", help="the release check: every WARN becomes a FAIL")
     
     p_init = sub.add_parser("init", help="scaffold (invoked by the vibe-init skill)")
     p_init.add_argument("--template-dir", required=False, help="path to template directory")
@@ -101,8 +102,8 @@ def cmd_status():
     return 0
 
 
-def cmd_doctor():
-    lines, exit_code = doctor_mod.run()
+def cmd_doctor(args):
+    lines, exit_code = doctor_mod.run(strict=args.strict)
     for line in lines:
         print(line)
     return exit_code
@@ -307,7 +308,7 @@ def main(argv=None):
         if command == "status":
             return cmd_status()
         if command == "doctor":
-            return cmd_doctor()
+            return cmd_doctor(args)
         if command == "gate":
             return cmd_gate(args)
         if command == "approve":

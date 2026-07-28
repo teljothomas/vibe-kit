@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Native gate for a cli-tool pack (vibe-kit). Stdlib only — argparse, no
+click/typer dependency, so the gate never needs a venv to exist before it
+can run. `py_compile` for syntax, `pytest` for behavior, `tomllib` (stdlib
+since 3.11) to validate packaging metadata.
+
+  scripts/gate --phase NN     full gate. exit 0 = pass. Prints exactly one line.
+  scripts/gate --quick        fast checks only (syntax). Same contract.
+
+  Output on failure: ONE line.   FAIL phase-00 — ...
+  Output on pass:    ONE line.   PASS phase-00 2/2
+
+This script stays dumb: run checks, exit 0/1, print one line. It never writes
+docs/state.json and never checks for a pending amendment — `vibe gate` owns both.
+"""
+import subprocess
+import sys
+
+
+def _check_pyproject():
+    try:
+        import tomllib
+    except ImportError:
+        return "tomllib unavailable — Python >= 3.11 required"
+    try:
+        with open("pyproject.toml", "rb") as f:
+            tomllib.load(f)
+    except Exception as e:
+        return f"pyproject.toml: {e}"
+    return None
+
+
+CHECKS = {
+    "quick": [[sys.executable, "-m", "py_compile", "cli/__main__.py"]],
+    "00": [[sys.executable, "-m", "py_compile", "cli/__init__.py", "cli/__main__.py"]],
+    "01": [
+        [sys.executable, "-m", "py_compile", "cli/commands.py"],
+        [sys.executable, "-m", "pytest", "tests/phase01", "-q"],
+    ],
+    "02": [["__pyproject__"], [sys.executable, "-m", "pytest", "tests", "-q"]],
+}
+
+
+def first_nonempty_line(text):
+    return next((line for line in text.splitlines() if line.strip()), "no output")
+
+
+def run(cmds):
+    for cmd in cmds:
+        if cmd == ["__pyproject__"]:
+            fail = _check_pyproject()
+            if fail:
+                return fail[:160]
+            continue
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        if p.returncode != 0:
+            return first_nonempty_line(p.stdout + p.stderr)[:160]
+    return None
+
+
+def main():
+    args = sys.argv[1:]
+    if "--quick" in args:
+        fail = run(CHECKS.get("quick", []))
+        print(f"FAIL quick — {fail}" if fail else "PASS quick")
+        sys.exit(1 if fail else 0)
+
+    if "--phase" not in args:
+        print("FAIL gate — usage: scripts/gate --phase NN | scripts/gate --quick")
+        sys.exit(3)
+    phase = args[args.index("--phase") + 1]
+
+    cmds = CHECKS.get(phase)
+    if not cmds:
+        print(f"FAIL phase-{phase} — no checks defined. A phase without a gate cannot ship.")
+        sys.exit(1)
+
+    fail = run(cmds)
+    if fail:
+        print(f"FAIL phase-{phase} — {fail}")
+        sys.exit(1)
+
+    print(f"PASS phase-{phase} {len(cmds)}/{len(cmds)}")
+
+
+if __name__ == "__main__":
+    main()

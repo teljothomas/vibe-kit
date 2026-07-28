@@ -1,0 +1,31 @@
+name: vibe-kit gate
+
+# Tier-3 backstop. Tier 1 is the guard hook (every tool call), tier 2 is the git
+# pre-commit/pre-push hooks (vibe hooks install) — both bypassable locally with
+# --no-verify. This tier is not: it runs on the server, on every PR, and merging
+# is only as unbypassable as the branch protection rule that requires it to pass.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: vibe verify
+        run: python -m vibe verify
+
+      - name: scripts/gate --phase <current>
+        run: |
+          phase=$(python -c "import json; print(json.load(open('docs/state.json'))['phase'])")
+          python scripts/gate --phase "$phase"

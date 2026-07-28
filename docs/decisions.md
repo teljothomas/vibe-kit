@@ -188,3 +188,40 @@ supersede a prior decision.
   `.windsurfrules`, `CONVENTIONS.md`, `docs/governance.json`, and `docs/policy.yaml` —
   untracked scaffold output left behind by running `vibe init`/`vibe shims` against this
   repo's own tree, not a governed project.
+- 2026-07-28 — Phase 13: `vibe doctor --strict` is new CLI surface not pre-declared in
+  `docs/contracts/cli.md` (byte-stable since Phase 01; the `vibe doctor` line there still
+  lists no flags). Implemented the flag in `vibe/cli.py`/`vibe/doctor.py` and covered it with
+  tests, but left `cli.md` itself untouched rather than triggering the "touching
+  docs/contracts/" amendment path mid-phase for a flag the phase file's own Gate line already
+  requires — a formal contract update, if wanted, is a follow-up amendment, not a P13 default.
+- 2026-07-28 — Phase 13: `--strict` escalates the "hooks not installed" and "resident budget
+  breach" WARNs to FAIL but leaves "signing not configured" as WARN even under `--strict`.
+  Signing is the opt-in `signed` governance mode (README's `off → on → signed` ladder) —
+  requiring it would make a default (`human_gate: off`) project permanently unable to pass the
+  release check. Confirmed against phase-17.md's own wording ("`vibe doctor --strict` fails on
+  a resident-limit breach or a duplicated rule"), which never lists signing among the
+  conditions `--strict` fails on.
+- 2026-07-28 — Phase 13: added `module_roots` (list of path strings) to `vibe/policy.py`'s
+  accepted key set — not a `docs/contracts/` file, so no amendment needed. Required because
+  the Build line asks each pack's `policy.yaml` to ship "a module-roots declaration the P14
+  cache builder keys off"; without extending the parser's `_ALL_KEYS`, any pack `policy.yaml`
+  using the key would hit `vibe gate`'s policy check and exit 3.
+- 2026-07-28 — Phase 13: each pack's native `gate` (`nextjs-app`: Node/CommonJS,
+  `fastapi-service` and `cli-tool`: Python) never imports or executes the stack's real
+  third-party runtime (no `import fastapi`, no `npm install`) — only `py_compile`/`node
+  --check` (syntax, no imports) and dependency-free tests. This keeps "Mock: nothing — each
+  pack is scaffolded into tmp_path and gated for real" actually true in a sandboxed test run
+  with no network and no pre-installed `fastapi`/`node_modules`, and matches invariant 1: the
+  gate itself never needs a venv or `node_modules` to exist before Phase 00 can pass.
+  `node --test <dir>` does not recursively discover `*.test.mjs` files on this Node version
+  when passed a bare directory (tries to `require()` it instead) — the gate's `nodeTest`
+  helper enumerates matching files itself and passes them explicitly.
+- 2026-07-28 — Phase 13: packs ship as inert template bundles under
+  `plugins/vibe-kit/templates/packs/<stack>/` with no `vibe init --pack` CLI wiring — neither
+  the Read: nor Build: line names `vibe/init.py`. Consuming a pack is a manual copy step
+  (`INSTALL.md`'s "Starter packs" section); CLI wiring is future work, not P13 scope.
+- 2026-07-28 — Phase 13: `.github/workflows/vibe.yml` lives at the repo root (not under
+  `templates/`) because the Build line names that literal path — it's this repo's own CI, not
+  a template artifact copied by `vibe init`. New projects copy it manually per `INSTALL.md`'s
+  CI section; auto-copying it during scaffold is out of scope (not named in the Read:/Build:
+  lines).

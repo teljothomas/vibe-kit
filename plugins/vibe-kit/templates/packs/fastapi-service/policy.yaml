@@ -1,0 +1,32 @@
+# Policy configuration for a fastapi-service project (vibe-kit pack).
+# Parsed by the same hand-rolled subset parser as the base template
+# (vibe/policy.py) — only the blocks documented there are supported.
+
+require_human:
+  - "docs/governance.json"
+  - "docs/policy.yaml"
+  - "docs/contracts/**"
+
+banned_deps:
+  - "pyyaml"
+  - "ruamel.yaml"
+
+max_files_changed: 40
+max_insertions: 2000
+
+# token_budget / models — parsed and validated now; enforcement deferred to P16.
+token_budget:
+  per_phase: 50000
+  total: 500000
+
+models:
+  allowed:
+    - "gemini-2.5-pro"
+    - "gemini-2.5-flash"
+  default: "gemini-2.5-flash"
+
+# module_roots — top-level directories the P14 context/cache builder keys off
+# when packing this stack's phases.
+module_roots:
+  - "app/"
+  - "tests/"

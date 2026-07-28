@@ -22,9 +22,44 @@ Verify: `claude plugin validate ./plugins/vibe-kit` then `claude plugin details 
 |---|---|---|
 | `vibe-init` skill | model-invoked on build requests in an un-scaffolded repo | description only, until invoked |
 | `next` skill | you type `/vibe-kit:next` | description only, until invoked |
+| `approve` skill | you ask to approve/review a phase | description only, until invoked — never runs `vibe approve` itself, it only tells the human what to run |
 | `explorer` agent | when the guard blocks a read | description only, until dispatched |
 | guard hook | every Bash/Read/Grep/Glob | zero tokens |
 | post-write hook | every Write/Edit | zero tokens |
+
+## Starter packs
+
+`plugins/vibe-kit/templates/packs/{nextjs-app,fastapi-service,cli-tool}/` are pre-built
+starting points for common stacks. Each ships:
+
+- `policy.yaml` — the same subset `vibe`'s policy parser accepts everywhere, with
+  `token_budget:`, `models:`, and `module_roots:` already filled in for that stack instead of
+  left at generic defaults.
+- `gate` — a native gate implementation in the stack's own language (Node for `nextjs-app`,
+  Python for `fastapi-service` and `cli-tool`), following the same `--phase NN` / `--quick`,
+  exit-0-on-pass, one-line-output contract as `templates/gate.py`. None of them install
+  dependencies or touch the network to pass — they syntax-check source and run
+  dependency-free tests, so the gate never needs the project's own venv/`node_modules` to
+  exist first.
+- `phases/phase-00.md` onward — a short starter phase set (scaffold → one feature → tests)
+  demonstrating the stack's own gate in action. Extend it with your own phases the same way
+  you would any vibe-kit project.
+
+To use one: copy the pack's `policy.yaml` to `docs/policy.yaml`, its `gate` to `scripts/gate`,
+and its `phases/*.md` into `docs/phases/`, on top of what `vibe init` scaffolds.
+
+## CI — the tier-3 backstop
+
+`.github/workflows/vibe.yml` runs `vibe verify` and `scripts/gate --phase <current>` on every
+PR. Tier 1 is the guard hook, tier 2 is `vibe hooks install`'s pre-commit/pre-push pair — both
+bypassable locally with `--no-verify`. CI is not: merging is only as unbypassable as the branch
+protection rule that requires this workflow to pass. Copy it into new projects alongside the
+pack files above; it needs no project-specific configuration beyond a Python interpreter.
+
+`vibe doctor --strict` is the release-readiness check — every WARN that indicates an
+incomplete install (missing git hooks, an over-budget resident file) becomes a FAIL. Signing
+stays a WARN under `--strict`: it's the opt-in `signed` governance mode, not something a
+default (`human_gate: off`) release is incomplete without.
 
 ## The gate is yours
 

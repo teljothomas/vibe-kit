@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+/* Native gate for a nextjs-app pack (vibe-kit). Node stdlib only — no npm
+ * dependencies, no network calls (invariant 1/5).
+ *
+ *   scripts/gate --phase NN     full gate. exit 0 = pass. Prints exactly one line.
+ *   scripts/gate --quick        fast checks only (syntax). Same contract.
+ *
+ *   Output on failure: ONE line.   FAIL phase-00 — SyntaxError: ...
+ *   Output on pass:    ONE line.   PASS phase-00 2/2
+ *
+ * This script stays dumb: run checks, exit 0/1, print one line. It never
+ * writes docs/state.json and never checks for a pending amendment — `vibe
+ * gate` owns both.
+ */
+"use strict";
+const { spawnSync } = require("node:child_process");
+
+const syntaxCheck = (file) => ({
+  label: `node --check ${file}`,
+  run: () => spawnSync(process.execPath, ["--check", file], { encoding: "utf8" }),
+});
+
+const jsonCheck = (file) => ({
+  label: `parse ${file}`,
+  run: () => {
+    const fs = require("node:fs");
+    try {
+      JSON.parse(fs.readFileSync(file, "utf8"));
+      return { status: 0, stdout: "", stderr: "" };
+    } catch (e) {
+      return { status: 1, stdout: "", stderr: String(e.message) };
+    }
+  },
+});
+
+const nodeTest = (dir) => ({
+  label: `node --test ${dir}`,
+  run: () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const files = fs.readdirSync(dir)
+      .filter((f) => f.endsWith(".test.mjs") || f.endsWith(".test.js"))
+      .map((f) => path.join(dir, f));
+    if (files.length === 0) {
+      return { status: 1, stdout: "", stderr: `no *.test.mjs files found under ${dir}` };
+    }
+    return spawnSync(process.execPath, ["--test", ...files], { encoding: "utf8" });
+  },
+});
+
+const CHECKS = {
+  quick: [syntaxCheck("app/layout.js")],
+  "00": [
+    syntaxCheck("app/layout.js"),
+    syntaxCheck("app/page.js"),
+    syntaxCheck("next.config.js"),
+    jsonCheck("package.json"),
+  ],
+  "01": [syntaxCheck("app/about/page.js")],
+  "02": [nodeTest("test")],
+};
+
+function firstNonEmptyLine(text) {
+  const line = (text || "").split(/\r?\n/).find((l) => l.trim());
+  return (line || "no output").slice(0, 160);
+}
+
+function runAll(label, checks) {
+  for (const check of checks) {
+    const result = check.run();
+    if (result.status !== 0) {
+      const detail = firstNonEmptyLine((result.stderr || "") + (result.stdout || ""));
+      console.log(`FAIL ${label} — ${check.label}: ${detail}`);
+      process.exit(1);
+    }
+  }
+  console.log(`PASS ${label} ${checks.length}/${checks.length}`);
+}
+
+function main() {
+  const args = process.argv.slice(2);
+
+  if (args.includes("--quick")) {
+    runAll("quick", CHECKS.quick);
+    return;
+  }
+
+  const phaseIdx = args.indexOf("--phase");
+  if (phaseIdx === -1) {
+    console.log("FAIL gate — usage: scripts/gate --phase NN | scripts/gate --quick");
+    process.exit(3);
+  }
+  const phase = args[phaseIdx + 1];
+  const checks = CHECKS[phase];
+  if (!checks) {
+    console.log(`FAIL phase-${phase} — no checks defined. A phase without a gate cannot ship.`);
+    process.exit(1);
+  }
+  runAll(`phase-${phase}`, checks);
+}
+
+main();

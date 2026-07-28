@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "phase": "13",
+  "started_at": "2026-07-28T02:12:15Z",
+  "completed_at": "2026-07-28T02:12:51Z",
+  "agent": {
+    "client": "unknown",
+    "model": "unknown",
+    "source": "unmeasured"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 13",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-13 2/2"
+  },
+  "diff": {
+    "base": "65cb55d",
+    "head": "uncommitted",
+    "files_changed": 9,
+    "insertions": 110,
+    "deletions": 60,
+    "files": [
+      "INSTALL.md",
+      "README.md",
+      "docs/state.json",
+      "plugins/vibe-kit/.claude-plugin/plugin.json",
+      "scripts/gate",
+      "vibe-kit-usage-plan.md",
+      "vibe/cli.py",
+      "vibe/doctor.py",
+      "vibe/policy.py"
+    ]
+  },
+  "declared_build": [
+    "github/workflows/vibe.yml",
+    "plugin.json",
+    "policy.yaml"
+  ],
+  "deviations": [
+    "INSTALL.md",
+    "README.md",
+    "docs/state.json",
+    "plugins/vibe-kit/.claude-plugin/plugin.json",
+    "scripts/gate",
+    "vibe-kit-usage-plan.md",
+    "vibe/cli.py",
+    "vibe/doctor.py",
+    "vibe/policy.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

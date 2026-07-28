@@ -1,5 +1,5 @@
 {
-  "phase": "12",
+  "phase": "13",
   "status": "approved",
   "log": [
     {
@@ -60,13 +60,38 @@
       "approved_by": "(gate:off)",
       "approved_at": "2026-07-28T01:31:29Z",
       "signature": null
+    },
+    {
+      "phase": "13",
+      "gate": "PASS phase-13 2/2",
+      "deviations": [
+        "INSTALL.md",
+        "README.md",
+        "docs/state.json",
+        "plugins/vibe-kit/.claude-plugin/plugin.json",
+        "scripts/gate",
+        "vibe-kit-usage-plan.md",
+        "vibe/cli.py",
+        "vibe/doctor.py",
+        "vibe/policy.py"
+      ],
+      "commit": "65cb55d",
+      "evidence": "docs/evidence/phase-13.json",
+      "approved_by": "(gate:off)",
+      "approved_at": "2026-07-28T02:12:51Z",
+      "signature": null
     }
   ],
   "active_deviations": [
+    "INSTALL.md",
+    "README.md",
     "docs/state.json",
+    "plugins/vibe-kit/.claude-plugin/plugin.json",
     "scripts/gate",
-    "tests/phase03/test_cli.py",
-    "vibe/cli.py"
+    "vibe-kit-usage-plan.md",
+    "vibe/cli.py",
+    "vibe/doctor.py",
+    "vibe/policy.py"
   ],
   "resolved_deviations": [],
   "next": "",

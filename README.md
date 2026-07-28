@@ -3,6 +3,11 @@
 A build protocol for AI coding agents. One spec, tiny per-tool shims, self-installing on the
 first vibe-coding prompt. See `vibe-bootstrap-kit.md` for the protocol itself.
 
+**v2.0** — the CLI (`vibe status|gate|approve|reject|verify|report|hooks|shims|doctor|init`),
+the guard hook, the git hook tier, and starter packs for `nextjs-app`, `fastapi-service`, and
+`cli-tool` are built and tested (see `docs/evidence/`, `docs/state.json`). `INSTALL.md` walks
+through installing the plugin; `vibe-kit-usage-plan.md` is the day-to-day operations manual.
+
 ---
 
 ## Why not just use AGENTS.md alone?
@@ -81,14 +86,15 @@ cannot produce an approval that verifies.
 
 ## Install
 
-```bash
-gh repo create myproj --template you/vibe-kit --private --clone
-# or
-npx degit you/vibe-kit myproj
-```
+Install vibe-kit as a Claude Code plugin — see `INSTALL.md` for the full walkthrough
+(`/plugin marketplace add`, `/plugin install`, the CLAUDE.md backstop rule). Then paste THE
+RULE (§0 of the spec) into your agent's global config once, per machine, for tools that don't
+read plugin manifests. Every future project inherits it.
 
-Then paste THE RULE (§0 of the spec) into your agent's global config once, per machine. Every
-future project inherits it.
+Starting a new project in a stack with a starter pack (`nextjs-app`, `fastapi-service`,
+`cli-tool` — under `plugins/vibe-kit/templates/packs/`) gets you a `policy.yaml` with
+`token_budget`/`models`/`module_roots` already filled in and a native `gate` in the stack's
+own language, on top of the interview `vibe-init` runs regardless of stack.
 
 ---
 
