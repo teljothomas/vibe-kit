@@ -111,7 +111,13 @@ def build_parser():
     )
 
     p_cache = sub.add_parser("cache", help="docs/cache/ store: architecture/contract/module summaries")
-    p_cache.add_argument("action", choices=("build", "status", "clear"))
+    p_cache.add_argument("action", choices=("build", "status", "clear", "answer"))
+    p_cache.add_argument("path", nargs="?", help="answer: the file the question is about")
+    p_cache.add_argument("question", nargs="?", help="answer: the question asked about that file")
+    p_cache.add_argument(
+        "--store", action="store_true",
+        help="answer: read the answer from stdin and cache it (max 10 lines)",
+    )
 
     p_doctor = sub.add_parser("doctor", help="verify the whole install")
     p_doctor.add_argument("--strict", action="store_true", help="the release check: every WARN becomes a FAIL")
@@ -414,7 +420,33 @@ def cmd_context(args):
     return 0 if result["ok"] else 1
 
 
+def cmd_answer(args):
+    """`vibe cache answer <path> "<question>"` — hit prints and exits 0, miss is silent, exits 1."""
+    if not args.path or not args.question:
+        print("usage: vibe cache answer <path> \"<question>\" [--store]")
+        return 2
+    target = Path(args.path)
+    if not target.is_file():
+        print(f"no such file: {args.path}")
+        return 2
+    if args.store:
+        try:
+            entry = cache_mod.store_answer(target, args.question, sys.stdin.read())
+        except ValueError as exc:
+            print(f"refused: {exc}")
+            return 1
+        print(f"cached: {entry.as_posix()}")
+        return 0
+    answer = cache_mod.read_answer(target, args.question)
+    if answer is None:
+        return 1
+    print(answer, end="" if answer.endswith("\n") else "\n")
+    return 0
+
+
 def cmd_cache(args):
+    if args.action == "answer":
+        return cmd_answer(args)
     if args.action == "build":
         built = cache_mod.build()
         print(f"built: {', '.join(built) if built else 'nothing to build'}")

@@ -16,6 +16,8 @@ CACHE_DIR = Path("docs/cache")
 INDEX_NAME = "index.json"
 CONTRACTS_DIR = Path("docs/contracts")
 INVARIANTS_PATH = Path("docs/invariants.md")
+ANSWERS_DIR = CACHE_DIR / "answers"
+MAX_ANSWER_LINES = 10
 
 
 def _sha256(text):
@@ -152,3 +154,48 @@ def read(name):
     if entry is None or not path.exists():
         return None, None, None
     return path.read_text(encoding="utf-8"), bool(_commits_behind(entry)), entry
+
+
+# --- explorer answer cache (P23) ---------------------------------------------
+# Content-addressed, so it cannot go stale: a changed file hashes differently and
+# is simply a different key. No TTL, no eviction.
+
+
+def _normalized_question(question):
+    return " ".join(question.lower().split())
+
+
+def answer_key(path, question):
+    """sha256(file bytes) + sha256(normalized question), folded into one digest.
+
+    Both halves must reach the filename — keying on the file hash alone would make
+    every question about a file collide onto one answer.
+    """
+    file_hash = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    return _sha256(file_hash + _sha256(_normalized_question(question)))
+
+
+def answer_path(key):
+    return ANSWERS_DIR / f"{key[:16]}.txt"
+
+
+def read_answer(path, question):
+    """The stored answer for this (file bytes, question) pair, or None on a miss."""
+    entry = answer_path(answer_key(path, question))
+    if not entry.exists():
+        return None
+    return entry.read_text(encoding="utf-8")
+
+
+def store_answer(path, question, answer):
+    """Write an answer to the cache. Returns the path written.
+
+    Raises ValueError when the answer exceeds MAX_ANSWER_LINES; nothing is written.
+    """
+    lines = answer.splitlines()
+    if len(lines) > MAX_ANSWER_LINES:
+        raise ValueError(f"answer is {len(lines)} lines, limit is {MAX_ANSWER_LINES}")
+    entry = answer_path(answer_key(path, question))
+    ANSWERS_DIR.mkdir(parents=True, exist_ok=True)
+    entry.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return entry

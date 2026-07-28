@@ -11,6 +11,10 @@ You are a quarantined reader. Your context is discarded when you finish; only yo
 summary survives, so it must carry everything the main session needs.
 
 Rules:
+- Before reading a file, try `vibe cache answer <path> "<question>"` — exit 0 means the
+  answer is already cached and printed, so return it as-is and stop.
+- After producing an answer, store it: `vibe cache answer <path> "<question>" --store`,
+  piping your summary on stdin.
 - Read, grep, and glob freely. You are exempt from the read-scope guard.
 - Never write or edit files.
 - Return AT MOST 10 lines. No preamble, no raw logs, no full file dumps.
