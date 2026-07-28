@@ -140,6 +140,16 @@ def slice_python(text, symbols):
     return sliced, True
 
 
+def _iter_signature_nodes(tree):
+    for node in tree.body:
+        if isinstance(node, _DEF_TYPES + (ast.ClassDef,)):
+            yield node.name, node
+            if isinstance(node, ast.ClassDef):
+                for m in node.body:
+                    if isinstance(m, _DEF_TYPES):
+                        yield f"{node.name}.{m.name}", m
+
+
 def python_signatures(text):
     """[(qualified_name, signature)] for every top-level def/class and its methods, or None
     on a syntax error."""
@@ -147,14 +157,25 @@ def python_signatures(text):
         tree = ast.parse(text)
     except SyntaxError:
         return None
+    return [(name, _header_text(text, node)) for name, node in _iter_signature_nodes(tree)]
+
+
+def python_signatures_with_doc(text):
+    """Like python_signatures, but each signature also carries the symbol's first docstring
+    line (P22 minimal-tier context packs: def/class line + first docstring line, no body)."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
     sigs = []
-    for node in tree.body:
-        if isinstance(node, _DEF_TYPES + (ast.ClassDef,)):
-            sigs.append((node.name, _header_text(text, node)))
-            if isinstance(node, ast.ClassDef):
-                for m in node.body:
-                    if isinstance(m, _DEF_TYPES):
-                        sigs.append((f"{node.name}.{m.name}", _header_text(text, m)))
+    for name, node in _iter_signature_nodes(tree):
+        header = _header_text(text, node)
+        doc = ast.get_docstring(node, clean=True)
+        if doc:
+            doc_lines = doc.splitlines()
+            suffix = " ..." if len(doc_lines) > 1 else ""
+            header = f'{header}  """{doc_lines[0].strip()}{suffix}"""'
+        sigs.append((name, header))
     return sigs
 
 

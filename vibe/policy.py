@@ -8,6 +8,7 @@ Accepted top-level blocks:
   token_budget:    mapping {per_phase: int, total: int}  (parsed, unused until P16)
   models:          mapping {allowed: list, default: str}  (parsed, unused until P16)
   module_roots:    list of path strings (parsed, unused until P14's cache builder)
+  context:         mapping {tier_default: str, by_phase: mapping}  (P22 `vibe context --tier`)
 
 Any construct outside this subset → sys.exit(3) with one line naming the line.
 """
@@ -20,11 +21,13 @@ PolicyResult = namedtuple("PolicyResult", ["violations", "requires_human"])
 
 _SCALAR_KEYS = {"max_files_changed", "max_insertions"}
 _LIST_KEYS = {"require_human", "banned_deps", "module_roots"}
-_MAP_KEYS = {"token_budget", "models"}
+_MAP_KEYS = {"token_budget", "models", "context"}
 _ALL_KEYS = _SCALAR_KEYS | _LIST_KEYS | _MAP_KEYS
 
 _TOKEN_BUDGET_KEYS = {"per_phase", "total", "by_phase", "by_stage"}
 _MODELS_KEYS = {"allowed", "default", "routes"}
+_CONTEXT_KEYS = {"tier_default", "by_phase"}
+_SUBKEYS_BY_MAP_KEY = {"token_budget": _TOKEN_BUDGET_KEYS, "models": _MODELS_KEYS, "context": _CONTEXT_KEYS}
 _NESTED_MAP_SUBKEYS = {"by_phase", "by_stage", "routes"}
 
 DEFAULT_POLICY = {
@@ -35,6 +38,7 @@ DEFAULT_POLICY = {
     "max_insertions": None,
     "token_budget": {},
     "models": {},
+    "context": {},
 }
 
 
@@ -98,6 +102,7 @@ def _parse(text):
     result["module_roots"] = list(result["module_roots"])
     result["token_budget"] = dict(result["token_budget"])
     result["models"] = dict(result["models"])
+    result["context"] = dict(result["context"])
 
     lines = text.splitlines()
     i = 0
@@ -169,7 +174,7 @@ def _parse(text):
         elif key in _MAP_KEYS:
             if value_part:
                 _fail(lineno, raw)  # mapping must be block-style
-            valid_subkeys = _TOKEN_BUDGET_KEYS if key == "token_budget" else _MODELS_KEYS
+            valid_subkeys = _SUBKEYS_BY_MAP_KEY[key]
             mapping = {}
             i += 1
             while i < len(lines):

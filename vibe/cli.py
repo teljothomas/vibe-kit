@@ -100,6 +100,11 @@ def build_parser():
     p_context.add_argument("--phase")
     p_context.add_argument("--refresh", action="store_true")
     p_context.add_argument(
+        "--tier", choices=context_mod.TIER_CHOICES,
+        help="minimal|standard|full (P22); default resolves from policy.yaml's "
+             "context.by_phase/context.tier_default, else 'standard'",
+    )
+    p_context.add_argument(
         "--for-fix", action="store_true",
         help="build a diff-aware repair pack instead (phase contract + failing test + "
              "failure_excerpt + diff + sliced diff-touched functions)",
@@ -389,13 +394,22 @@ def cmd_gate(args):
     return 0 if gate_exit_code == 0 else 1
 
 
+def _resolve_tier(phase, explicit):
+    if explicit:
+        return explicit
+    config = governance_mod.load()
+    context_policy = _load_policy(config).get("context", {})
+    return context_policy.get("by_phase", {}).get(phase) or context_policy.get("tier_default") or "standard"
+
+
 def cmd_context(args):
     state = state_mod.load()
     phase = args.phase or state["phase"]
     if args.for_fix:
         result = context_mod.build_repair_pack(phase)
     else:
-        result = context_mod.build_pack(phase, refresh=args.refresh)
+        tier = _resolve_tier(phase, args.tier)
+        result = context_mod.build_pack(phase, refresh=args.refresh, tier=tier)
     print(result["message"])
     return 0 if result["ok"] else 1
 

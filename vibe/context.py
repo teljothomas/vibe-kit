@@ -29,6 +29,9 @@ TESTS_DIR = Path("tests")
 RISKS_PATH = Path("docs/risks.md")
 SLICE_MAX_LINES = 150
 PACK_LOCK_PATH = Path("docs/cache/pack.lock")
+CONTEXT_LOG_PATH = Path("docs/cache/context-log.jsonl")
+TIER_CHOICES = ("minimal", "standard", "full")
+POINTER_CACHE_NAMES = ("contracts", "architecture")
 
 _PRIORITY_NAMES = {1: "read", 2: "build", 3: "tests", 4: "imports", 5: "cache", 6: "risks"}
 _SPLIT_RE = re.compile(r"[,\s]+")
@@ -154,12 +157,71 @@ def _merkle_root(hashes):
     return level[0]
 
 
-def _write_pack_lock(entries):
+def _write_pack_lock(entries, tier="standard"):
     entries = sorted(entries, key=lambda e: e["path"])
-    lock = {"schema": 1, "entries": entries, "merkle_root": _merkle_root([e["sha256"] for e in entries])}
+    lock = {
+        "schema": 1, "entries": entries,
+        "merkle_root": _merkle_root([e["sha256"] for e in entries]),
+        "tier": tier,
+    }
     PACK_LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     PACK_LOCK_PATH.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     return lock
+
+
+def _log_context_generation(phase, tier, built_at):
+    """Append one JSON line per `vibe context` generation, any tier, so P27 can count how
+    often agents escalate from minimal/standard to a deeper tier."""
+    CONTEXT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with CONTEXT_LOG_PATH.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"phase": phase, "tier": tier, "ts": built_at}) + "\n")
+
+
+def _build_minimal_pack(phase, phase_text, build_entries, pack_max_bytes, out_dir, built_at):
+    """minimal tier (P22): phase file + signature-only slices of Build: targets (def/class
+    lines + first docstring line, no bodies) + contract pointers (path + sha8, no content)."""
+    parts = [f"# Context pack — phase {phase} [tier: minimal]\n"]
+
+    pointer_lines = []
+    for name in POINTER_CACHE_NAMES:
+        _, _, entry = cache_mod.read(name)
+        if entry is not None:
+            pointer_lines.append(f"- docs/cache/{name}.md ({entry['sha256'][:8]})")
+    if pointer_lines:
+        parts.append("## 1. Contract pointers\n" + "\n".join(pointer_lines) + "\n\n")
+
+    parts.append(f"## 3. Phase file\n```\n{phase_text}```\n")
+
+    sig_blocks, lock_entries = [], []
+    for path_str, status in build_entries:
+        if status != "existing":
+            continue
+        text = _read_text(path_str)
+        if text is None:
+            continue
+        sigs = slice_mod.python_signatures_with_doc(text) if path_str.endswith(".py") else None
+        if not sigs:
+            continue
+        block = "\n".join(sig for _, sig in sigs) + "\n"
+        sig_blocks.append(_fence(f"{path_str} (signatures)", block))
+        lock_entries.append({"path": path_str, "kind": "signature", "sha256": _sha256(text), "ranges": []})
+    if sig_blocks:
+        parts.append("## 4. Build-target signatures\n" + "".join(sig_blocks))
+
+    parts.append(_render_footer(pack_max_bytes, [], [], built_at))
+    full = "\n".join(parts)
+    size = len(full.encode("utf-8"))
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"phase-{phase}.context.md"
+    out_path.write_text(full, encoding="utf-8")
+
+    lock = _write_pack_lock(lock_entries, tier="minimal")
+
+    return {
+        "ok": True, "message": f"{out_path} ({size} bytes)", "path": str(out_path),
+        "size_bytes": size, "dropped": [], "stale_cache": [], "pack_lock_root": lock["merkle_root"],
+    }
 
 
 def _find_test_files(phase, build_targets, exclude):
@@ -258,23 +320,32 @@ def _render_footer(pack_max_bytes, dropped, stale_names, built_at):
     return "\n".join(lines)
 
 
-def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=None):
-    """Build docs/phases/phase-NN.context.md. Returns {ok, message, path?, size_bytes?}."""
+def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=None, tier="standard"):
+    """Build docs/phases/phase-NN.context.md. Returns {ok, message, path?, size_bytes?}.
+    tier (P22): minimal (signatures + contract pointers, no bodies), standard (default —
+    unchanged since P18/P20), full (standard plus whole build targets and one-level-deeper
+    import slices, exempt from pack_max_bytes)."""
     out_dir = Path(out_dir) if out_dir else PHASES_DIR
     phase_file = PHASES_DIR / f"phase-{phase}.md"
     if not phase_file.exists():
         raise Misconfigured(f"{phase_file} does not exist")
     phase_text = phase_file.read_text(encoding="utf-8")
+    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _log_context_generation(phase, tier, built_at)
 
     if refresh:
         cache_mod.build()
+
+    build_targets = evidence_mod.declared_build_files(phase_text)
+    build_entries = [(t, "existing" if Path(t).is_file() else "new") for t in build_targets]
+
+    if tier == "minimal":
+        return _build_minimal_pack(phase, phase_text, build_entries, pack_max_bytes, out_dir, built_at)
 
     sections = evidence_mod.parse_sections(phase_text)
     read_files = _dedupe(
         f for token in _extract_paths(sections.get("Read", "")) for f in _expand(token)
     )
-    build_targets = evidence_mod.declared_build_files(phase_text)
-    build_entries = [(t, "existing" if Path(t).is_file() else "new") for t in build_targets]
 
     already = set(read_files) | {t for t, _ in build_entries}
     test_files = _find_test_files(phase, build_targets, already)
@@ -338,6 +409,37 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
 
     risk_blocks = ["\n".join(f"- {row}" for row in risk_rows) + "\n"] if risk_rows else []
 
+    # full tier (P22): standard plus whole build targets plus direct imports of the
+    # already-selected imports (one level deeper). Always fully included — not subject to
+    # the overflow dropping below, which governs only the standard tail_defs.
+    extra_sections, extra_lock_entries = [], []
+    if tier == "full":
+        whole_blocks = []
+        for path_str, status in build_entries:
+            if status == "existing":
+                text = _read_text(path_str)
+                if text is not None:
+                    whole_blocks.append(_fence(f"{path_str} (whole, full tier)", text))
+                    extra_lock_entries.append(_whole_entry(path_str, text))
+        if whole_blocks:
+            extra_sections.append("## 5. Build targets (whole file, full tier)\n" + "".join(whole_blocks))
+
+        deep_targets = _find_direct_imports(import_files, already | set(import_files))
+        deep_blocks = []
+        for p in sorted(deep_targets):
+            text = _read_text(p)
+            if text is None:
+                continue
+            sliced, ok, reason = slice_mod.slice_file(p, text, deep_targets[p])
+            if ok:
+                deep_blocks.append(_fence(f"{p} (sliced, one level deeper)", sliced))
+                extra_lock_entries.append(_sliced_entry(p, text, deep_targets[p], sliced))
+            else:
+                deep_blocks.append(_fence(f"{p} (whole file — {reason})", text))
+                extra_lock_entries.append(_whole_entry(p, text))
+        if deep_blocks:
+            extra_sections.append("## 6. Direct imports, one level deeper (full tier)\n" + "".join(deep_blocks))
+
     # Stability order (P18): (1-2) cached, slow-changing summaries; (3) this phase's own
     # contract text; (4) everything that embeds live file content, plus all run metadata.
     # A target file's edits therefore only ever change the pack from section 4 onward.
@@ -349,13 +451,13 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         (6, "Risks", risk_blocks),
     ]
     phase_file_block = f"## 3. Phase file\n```\n{phase_text}```\n"
-    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    header_line = f"# Context pack — phase {phase}" + (f" [tier: {tier}]" if tier == "full" else "") + "\n"
 
     dropped = []
     included = {1, 2, 3, 4, 5, 6}
     full, size = "", 0
     while True:
-        parts = [f"# Context pack — phase {phase}\n"]
+        parts = [header_line]
         if 5 in included and contract_invariant_blocks:
             parts.append("## 1. Contracts and invariants\n" + "".join(contract_invariant_blocks))
         if 5 in included and module_summary_blocks:
@@ -368,6 +470,7 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         ]
         if tail:
             parts.append("## 4. Volatile tail\n" + "".join(tail))
+        parts.extend(extra_sections)
         parts.append(_render_footer(pack_max_bytes, dropped, stale_names, built_at))
         full = "\n".join(parts)
         size = len(full.encode("utf-8"))
@@ -377,7 +480,7 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
         included.discard(drop_priority)
         dropped.append(drop_priority)
 
-    if size > pack_max_bytes:
+    if tier != "full" and size > pack_max_bytes:
         return {"ok": False, "message": f"phase {phase} does not fit in a context pack — split it"}
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -385,7 +488,8 @@ def build_pack(phase, *, refresh=False, pack_max_bytes=PACK_MAX_BYTES, out_dir=N
     out_path.write_text(full, encoding="utf-8")
 
     lock_groups = {1: read_entries, 2: build_lock_entries, 3: test_entries, 4: import_entries}
-    lock = _write_pack_lock(e for priority, group in lock_groups.items() if priority in included for e in group)
+    lock_entries = [e for priority, group in lock_groups.items() if priority in included for e in group]
+    lock = _write_pack_lock(lock_entries + extra_lock_entries, tier=tier)
 
     return {
         "ok": True, "message": f"{out_path} ({size} bytes)", "path": str(out_path),
