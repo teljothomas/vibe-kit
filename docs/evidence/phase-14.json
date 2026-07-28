@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "phase": "14",
+  "started_at": "2026-07-28T03:16:18Z",
+  "completed_at": "2026-07-28T03:16:32Z",
+  "agent": {
+    "client": "unknown",
+    "model": "unknown",
+    "source": "unmeasured"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 14",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "PASS phase-14 1/1"
+  },
+  "diff": {
+    "base": "20d1dc0",
+    "head": "uncommitted",
+    "files_changed": 5,
+    "insertions": 67,
+    "deletions": 4,
+    "files": [
+      "docs/state.json",
+      "scripts/gate",
+      "vibe/cli.py",
+      "vibe/evidence.py",
+      "vibe/gitutil.py"
+    ]
+  },
+  "declared_build": [
+    "docs/phases/phase-NN.context.md",
+    "docs/risks.md",
+    "index.json",
+    "vibe/cache.py",
+    "vibe/context.py"
+  ],
+  "deviations": [
+    "docs/state.json",
+    "scripts/gate",
+    "vibe/cli.py",
+    "vibe/evidence.py",
+    "vibe/gitutil.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

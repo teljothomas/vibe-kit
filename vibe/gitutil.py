@@ -67,6 +67,19 @@ def trailers(sha, cwd=None):
     return result
 
 
+def commit_count_since(commit, paths=None, cwd=None):
+    """Commits from `commit` (exclusive) to HEAD touching `paths`. None if `commit` is unusable."""
+    if not commit:
+        return None
+    args = ["rev-list", "--count", f"{commit}..HEAD"]
+    if paths:
+        args += ["--", *paths]
+    try:
+        return int(_git(args, cwd=cwd).strip() or "0")
+    except (subprocess.CalledProcessError, ValueError):
+        return None
+
+
 def add_trailer(message, key, value, cwd=None):
     """Return message with a `Key: value` trailer appended, via `git interpret-trailers`."""
     return subprocess.run(

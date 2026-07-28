@@ -15,6 +15,8 @@ from pathlib import Path
 
 from . import __version__
 from . import approvals as approvals_mod
+from . import cache as cache_mod
+from . import context as context_mod
 from . import doctor as doctor_mod
 from . import evidence as evidence_mod
 from . import githooks as githooks_mod
@@ -74,6 +76,13 @@ def build_parser():
 
     p_shims = sub.add_parser("shims", help="generate per-tool config")
     p_shims.add_argument("--check", action="store_true", help="exit 1 if a shim has drifted from AGENTS.md")
+
+    p_context = sub.add_parser("context", help="build a phase's context pack")
+    p_context.add_argument("--phase")
+    p_context.add_argument("--refresh", action="store_true")
+
+    p_cache = sub.add_parser("cache", help="docs/cache/ store: architecture/contract/module summaries")
+    p_cache.add_argument("action", choices=("build", "status", "clear"))
 
     p_doctor = sub.add_parser("doctor", help="verify the whole install")
     p_doctor.add_argument("--strict", action="store_true", help="the release check: every WARN becomes a FAIL")
@@ -224,6 +233,34 @@ def cmd_gate(args):
     return 0 if proc.returncode == 0 else 1
 
 
+def cmd_context(args):
+    state = state_mod.load()
+    phase = args.phase or state["phase"]
+    result = context_mod.build_pack(phase, refresh=args.refresh)
+    print(result["message"])
+    return 0 if result["ok"] else 1
+
+
+def cmd_cache(args):
+    if args.action == "build":
+        built = cache_mod.build()
+        print(f"built: {', '.join(built) if built else 'nothing to build'}")
+        return 0
+    if args.action == "clear":
+        removed = cache_mod.clear()
+        print(f"cleared: {', '.join(removed) if removed else 'nothing to clear'}")
+        return 0
+    rows = cache_mod.status()
+    if not rows:
+        print("no cache entries built — run `vibe cache build`")
+        return 0
+    for row in rows:
+        word = "stale" if row["stale"] else "fresh"
+        behind = f", {row['commits_behind']} commits behind" if row["commits_behind"] else ""
+        print(f"{row['name']}: {word} (built at {row['built_at_commit']}{behind})")
+    return 0
+
+
 def _reviewer(args):
     return getattr(args, "as_who", None) or os.environ.get("USER") \
         or os.environ.get("USERNAME") or getpass.getuser()
@@ -317,6 +354,10 @@ def main(argv=None):
             return cmd_reject(args)
         if command == "hooks":
             return cmd_hooks(args)
+        if command == "context":
+            return cmd_context(args)
+        if command == "cache":
+            return cmd_cache(args)
         if command == "shims":
             return shims_mod.run(args)
         if command == "init":

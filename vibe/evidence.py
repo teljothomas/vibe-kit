@@ -19,14 +19,20 @@ _SIGNAL = re.compile(r"FAIL|ERROR|assert|Traceback", re.IGNORECASE)
 _BANNER = re.compile(r"^[=\-_]{3,}.*[=\-_]{3,}$|^[=\-_~*+#\s]*$")
 
 
-def declared_build_files(phase_text):
-    """Path-like tokens named in the phase file's Build: section only."""
+def parse_sections(phase_text):
+    """Split a phase file into {Read|Build|Gate|Mock|Out of scope|Accept|Note: text}."""
     sections = {}
     matches = list(_SECTION_RE.finditer(phase_text))
     for i, m in enumerate(matches):
         start = m.end()
         end = matches[i + 1].start() if i + 1 < len(matches) else len(phase_text)
         sections[m.group(1)] = phase_text[start:end]
+    return sections
+
+
+def declared_build_files(phase_text):
+    """Path-like tokens named in the phase file's Build: section only."""
+    sections = parse_sections(phase_text)
     return sorted(set(_PATH_RE.findall(sections.get("Build", ""))))
 
 

@@ -225,3 +225,35 @@ supersede a prior decision.
   a template artifact copied by `vibe init`. New projects copy it manually per `INSTALL.md`'s
   CI section; auto-copying it during scaffold is out of scope (not named in the Read:/Build:
   lines).
+- 2026-07-28 — Phase 14 process note: several files outside the phase's `Read:` line
+  (`vibe/evidence.py`, `vibe/gitutil.py`, `vibe/policy.py`, `vibe/cli.py`, `docs/phases/
+  phase-04.md`, `phase-11.md`, `phase-13.md`, `phase-15.md`, `docs/decisions.md`,
+  `docs/risks.md`) were read directly with the session's own Read tool rather than dispatched
+  to the `explorer` subagent, as AGENTS.md directs. Recorded here rather than silently
+  repeated — same acknowledgment as the Phase 07-09 process-fix entry above.
+- 2026-07-28 — Phase 14: no `docs/contracts/context_pack.schema.json` was added. The phase
+  file's own note only requires the amendment path (`phase-14-amend.md`, stop) if a schema is
+  actually needed; the Build line asks for `context.py`/`cache.py` logic and a generated
+  `.context.md` file, not a formal contract, so the note's condition never triggers.
+  `docs/contracts/cli.md` was likewise left untouched for the two new subcommands (`vibe
+  context`, `vibe cache`) — same reasoning as the Phase 13 entry above (new CLI surface
+  implemented and tested; a formal contract update is a follow-up amendment, not a default).
+- 2026-07-28 — Phase 14: selection rule 2 ("Build: line's target files... sliced if existing")
+  is a mechanical line-count cap (150 lines, with an "N lines omitted — sliced" marker), not
+  AST-aware. Rule 4 ("direct imports... stubbed to whole-file with a TODO(P15) marker") is a
+  distinct, stricter stub: the whole file, unsliced, explicitly labelled for replacement.
+  Real symbol-aware slicing is out of scope per the phase file itself ("Out of scope: AST
+  slicing (P15)") and phase-15.md confirms it "replac[es] the P14 stub" in rule 4 specifically.
+  Rule 4's sibling-module resolution is relative to the importing file's own directory (not
+  hardcoded to `vibe/`), so it generalizes to any package layout, including pack fixtures.
+- 2026-07-28 — Phase 14: `vibe/cache.py`'s "module summaries" (rule 5) key off
+  `policy.yaml`'s `module_roots` — parsed since Phase 13 and explicitly "unused until P14's
+  cache builder" per `policy.py`'s own docstring. This repo ships no `docs/policy.yaml` for
+  itself (removed as scaffold leakage — see the Phase 11 entry above), so it produces zero
+  module-cache entries when run against its own tree; exercised instead via fixture repos in
+  `tests/phase14/test_cache.py`.
+- 2026-07-28 — Phase 14: `docs/risks.md` has no explicit glob column, so rule 6 ("risks.md
+  lines whose glob matches a target path") is read as matching the backtick-quoted path
+  tokens each row already carries (e.g. `` `scripts/gate` ``) against the pack's selected
+  paths via `fnmatch`, the same matching primitive `governance.py::is_protected` already uses
+  for `protected_paths`.
