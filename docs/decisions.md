@@ -364,3 +364,17 @@ supersede a prior decision.
   (arrows, em-dashes, curly quotes), and printing that raw crashed `vibe doctor` with
   `UnicodeEncodeError` on a cp1252 Windows console (found via the same phase-11 regression
   test above).
+- 2026-07-28 — v2.2 planning: `docs/phases/phase-18.md`–`phase-27.md` written in one pass
+  (same precedent as the post-Phase-03 entry writing 04–17 in one pass), derived from the
+  token-optimization integration blueprint produced in this planning session. Each phase
+  file carries a new advisory `Model:` line naming the model the human launches that
+  session with (sonnet-5 for design-heavy phases, haiku-4.5 for mechanical ones); nothing
+  in `vibe` reads the line — routing enforcement stays P16's after-the-fact
+  `vibe route`/attribution check. Operator loop, model map, dependency order, and the
+  haiku→sonnet escalation rule live in `docs/v22-runbook.md` (never session input).
+- 2026-07-28 — v2.2 planning: Phase 19's codes legend lives at `docs/codes.md`, not under
+  `docs/contracts/` — a new contract file would trigger invariant 6's amendment path
+  (phase-07/14 precedent), and the legend is descriptive, not normative: the G/D/E
+  grammars are enforced by the code that emits the lines (`scripts/gate`, `vibe/state.py`),
+  so freezing the doc would add ceremony without adding integrity. If it later stabilizes
+  into a real contract, that promotion is the amendment.
