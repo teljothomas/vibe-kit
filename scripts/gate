@@ -25,6 +25,12 @@ EXCEPTION = re.compile(r"^[\w.]*(Error|Exception):")
 SIGNAL = re.compile(r"FAIL|ERROR|assert|Traceback", re.IGNORECASE)
 BANNER = re.compile(r"^[=\-_]{3,}.*[=\-_]{3,}$|^[=\-_~*+#\s]*$")
 
+# docs/codes.md G-grammar: G-FAIL <label> <test-id> — <reason>. A pytest FAILED/ERROR
+# summary line ("FAILED tests/x.py::test_y - assert 1 == 2") splits cleanly into a
+# machine-parseable test-id and its reason; anything else (py_compile, doctor, a bare
+# exception line) has no test-id, so it falls back to the literal "gate".
+FAIL_SUMMARY = re.compile(r"^(?:FAILED|ERROR)\s+(\S+)\s+-\s+(.*)$")
+
 
 def excerpt(text):
     """The single most actionable line of a failed command's output, capped at 160 chars."""
@@ -35,6 +41,14 @@ def excerpt(text):
         if hit:
             return hit[:160]
     return (lines[0] if lines else "no output")[:160]
+
+
+def split_failure(line):
+    """A gate failure excerpt -> (test_id, reason) for the G-FAIL line."""
+    m = FAIL_SUMMARY.match(line)
+    if m:
+        return m.group(1), m.group(2)
+    return "gate", line
 
 CHECKS = {
     "quick": [
@@ -100,6 +114,9 @@ CHECKS = {
     "18": [
         [sys.executable, "-m", "pytest", "tests/phase18", "-q"],
     ],
+    "19": [
+        [sys.executable, "-m", "pytest", "tests/phase19", "-q"],
+    ],
 }
 
 
@@ -114,9 +131,10 @@ def run_all(label, cmds):
     for cmd in cmds:
         fail = run(cmd)
         if fail:
-            print(f"FAIL {label} — {fail}")
+            test_id, reason = split_failure(fail)
+            print(f"G-FAIL {label} {test_id} — {reason}")
             sys.exit(1)
-    print(f"PASS {label} {len(cmds)}/{len(cmds)}")
+    print(f"G-PASS {label}")
 
 
 def main():
@@ -127,13 +145,13 @@ def main():
         return
 
     if "--phase" not in args:
-        print("FAIL gate — usage: scripts/gate --phase NN | scripts/gate --quick")
+        print("G-FAIL gate gate — usage: scripts/gate --phase NN | scripts/gate --quick")
         sys.exit(3)
     phase = args[args.index("--phase") + 1]
 
     cmds = CHECKS.get(phase)
     if not cmds:
-        print(f"FAIL phase-{phase} — no checks defined. A phase without a gate cannot ship.")
+        print(f"G-FAIL phase-{phase} gate — no checks defined. A phase without a gate cannot ship.")
         sys.exit(1)
 
     run_all(f"phase-{phase}", cmds)

@@ -32,7 +32,7 @@ from . import governance as governance_mod
 from . import signing as signing_mod
 from . import state as state_mod
 from . import init as init_mod
-from .errors import GovernanceBlocked, Misconfigured, VibeError
+from .errors import GovernanceBlocked, Misconfigured, format_traceback
 
 GATE_SCRIPT = Path("scripts/gate")
 
@@ -114,6 +114,13 @@ def build_parser():
     return parser
 
 
+def _deviation_line(dev):
+    """D-grammar (docs/codes.md): D-<class> <detail>. find_deviations() only ever
+    yields undeclared-changed-file deviations today, i.e. the 'scope' class; the
+    other classes in the closed list are reserved for later phases' emitters."""
+    return f"D-scope {dev}"
+
+
 def cmd_status():
     state = state_mod.load()
     phase = state.get("phase", "?")
@@ -121,12 +128,15 @@ def cmd_status():
     log = state.get("log", [])
     gate_line = log[-1]["gate"] if log else "not yet run"
     pending = f"phase {phase}" if status == "gated" else "none"
-    active = len(state.get("active_deviations", []))
+    deviations = state.get("active_deviations", [])
+    active = len(deviations)
     resolved = len(state.get("resolved_deviations", []))
     print(f"phase:      {phase} ({status})")
     print(f"gate:       {gate_line}")
     print(f"pending approval: {pending}")
     print(f"deviations: {active} active, {resolved} resolved")
+    for dev in deviations:
+        print(_deviation_line(dev))
     return 0
 
 
@@ -278,6 +288,8 @@ def cmd_gate(args):
     )
     evidence_mod.write(ev, phase, raw_output=output)
     print(output_line)
+    for dev in deviations:
+        print(_deviation_line(dev))
 
     if is_current:
         state["active_deviations"] = deviations
@@ -469,9 +481,9 @@ def main(argv=None):
             return cmd_budget(args)
         if command == "route":
             return cmd_route(args)
-    except VibeError as e:
-        print(f"vibe {command}: {e.message}", file=sys.stderr)
-        return e.exit_code
+    except Exception as e:
+        print(format_traceback(e), file=sys.stderr)
+        return getattr(e, "exit_code", 1)
 
     parser.print_help()
     return 0
