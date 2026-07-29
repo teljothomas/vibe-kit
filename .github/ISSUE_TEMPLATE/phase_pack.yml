@@ -1,0 +1,73 @@
+name: Phase pack proposal
+description: Propose a starter pack for a stack that does not have one
+labels: ["pack"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Packs live in `plugins/vibe-kit/templates/packs/<stack>/`. Three exist today:
+        `nextjs-app`, `fastapi-service`, `cli-tool`. Read the acceptance criteria in
+        [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md#2-a-new-starter-pack) before filing —
+        the gate contract is the part most proposals get wrong.
+
+  - type: input
+    id: stack
+    attributes:
+      label: Stack
+      placeholder: "go-service, rust-cli, django, sveltekit, ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: gate
+    attributes:
+      label: What is the gate command
+      description: |
+        The load-bearing question. What must exit 0 for a phase in this stack to be done?
+        It has to run **without installing dependencies and without touching the network** —
+        the existing packs syntax-check sources and run dependency-free tests precisely so the
+        gate never needs the project's own venv or node_modules to exist first.
+        If you cannot answer this, the pack is not ready to propose.
+      placeholder: |
+        go vet ./... && go test ./... -run Phase01
+    validations:
+      required: true
+
+  - type: input
+    id: language
+    attributes:
+      label: Gate implementation language
+      description: Native to the stack. Never add a Python or Node dependency to a Go or Rust project just to run the gate.
+      placeholder: "Go"
+    validations:
+      required: true
+
+  - type: textarea
+    id: policy
+    attributes:
+      label: Draft policy.yaml
+      description: "`token_budget:`, `models:`, and `module_roots:` filled in for this stack."
+      render: yaml
+    validations:
+      required: true
+
+  - type: textarea
+    id: phases
+    attributes:
+      label: Starter phase set
+      description: Scaffold → one feature → tests. One line each; the full phase files come with the PR.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      options:
+        - label: "The gate passes with no dependency install and no network access"
+          required: true
+        - label: "The gate honours `--phase NN` / `--quick`, exits 0 on pass, prints one line"
+          required: true
+        - label: "I will add a test to `tests/phase13/test_packs_gate_for_real.py` that builds a minimal project and asserts the gate exits 0"
+          required: true
+        - label: "The toolchain may be absent on CI, so the test will skip cleanly rather than assert nothing"

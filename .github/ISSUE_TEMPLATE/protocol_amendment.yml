@@ -1,0 +1,95 @@
+name: Protocol amendment
+description: Change an invariant, a frozen contract, or the enforcement model
+labels: ["amendment"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the heavyweight path. Use it when the change touches
+        [`docs/invariants.md`](../blob/main/docs/invariants.md), any file in `docs/contracts/`
+        (byte-stable after Phase 01 under invariant 6), or how the three enforcement tiers work.
+
+        **First, check [`vibe-bootstrap-kit.md` §8](../blob/main/vibe-bootstrap-kit.md).** It
+        lists what was already proposed and rejected, with reasons. If your idea is in that
+        table, the burden is new evidence, not a restatement — say which reasoning was wrong,
+        or what changed in the world.
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: One paragraph. What changes, mechanically.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: invariants
+    attributes:
+      label: Which invariants does this touch
+      multiple: true
+      options:
+        - "1 — no server, daemon, MCP, or network"
+        - "2 — the agent cannot approve its own work or disable the thing that says so"
+        - "3 — vibe is a machine-level tool, never a project dependency"
+        - "4 — scripts/gate stays language-native and dumb"
+        - "5 — stdlib only"
+        - "6 — docs/contracts/ is byte-stable after Phase 01"
+        - "7 — zero tokens at rest"
+        - "8 — every refusal states the reason in one line"
+        - "9 — never spend model tokens on what a script can settle"
+        - "10 — resident instruction budget is a hard cap"
+        - "11 — one rule, one home"
+        - "12 — context is packed, never pasted"
+        - "13 — efficiency claims are measured or marked unmeasured"
+        - "None — this changes a contract or tier without touching an invariant"
+    validations:
+      required: true
+
+  - type: textarea
+    id: why_wrong
+    attributes:
+      label: Why is that invariant wrong
+      description: |
+        Not "inconvenient" — wrong. An invariant that makes the work harder is doing its job.
+        If none are touched, say why the contract change is not expressible as an ordinary PR.
+    validations:
+      required: true
+
+  - type: textarea
+    id: rejected_table
+    attributes:
+      label: Is this in the adopted/rejected table
+      description: If yes, quote the verdict and state the new evidence. If no, write "no".
+    validations:
+      required: true
+
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: Can this be a hook, schema, script, or test instead
+      description: |
+        Invariant 9: never spend model tokens on what a script, hook, cache, schema, or test can
+        settle deterministically. Anything that *could* be a prompt must be a script instead.
+        If the proposal adds prose to AGENTS.md, explain why no mechanical form exists.
+    validations:
+      required: true
+
+  - type: textarea
+    id: resident_cost
+    attributes:
+      label: Resident-instruction cost
+      description: |
+        Lines added to AGENTS.md (cap 40, currently 38), CLAUDE.md (cap 20), or any SKILL.md
+        (cap 60). `vibe doctor` enforces these. Every line is a permanent per-session tax on
+        every user. If the answer is zero, write "0".
+      placeholder: "0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: migration
+    attributes:
+      label: Migration
+      description: What happens to existing repos scaffolded under the current protocol? A contract change needs an answer here.
+    validations:
+      required: true

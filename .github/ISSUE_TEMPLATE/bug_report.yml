@@ -1,0 +1,82 @@
+name: Bug report
+description: Something in the CLI, the guard, the git hooks, or a starter pack behaves wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: a **block** is not a bug. The guard exiting 2, the gate exiting 1, or a
+        pre-commit refusal are the product working. File those only if the reason given is
+        wrong — quote the one-line reason it printed (invariant 8 says there is always one).
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, and what it did instead of what you expected.
+      placeholder: |
+        $ python -m vibe context --phase 14 --tier 2
+        ...
+    validations:
+      required: true
+
+  - type: input
+    id: exit_code
+    attributes:
+      label: Exit code
+      description: "0 success, 1 check failed, 2 blocked by governance, 3 misconfiguration."
+      placeholder: "1"
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `python -m vibe doctor --strict`
+      description: Paste it whole. It is one line per check and it usually contains the answer.
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: vibe version
+      description: "`python -m vibe --version`"
+      placeholder: "vibe 2.2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: OS and Python
+      placeholder: "Windows 11 / Python 3.13.7, or Ubuntu 24.04 / Python 3.11"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Which enforcement tier
+      options:
+        - "Tier 1 — guard hook (PreToolUse)"
+        - "Tier 2 — git hooks (pre-commit / pre-push / prepare-commit-msg)"
+        - "Tier 3 — CI workflow"
+        - "None — plain CLI behaviour"
+        - "Not sure"
+    validations:
+      required: true
+
+  - type: input
+    id: agent
+    attributes:
+      label: Agent / IDE
+      description: Which tool was driving, if any. The guard's subagent-exemption key varies by Claude Code version.
+      placeholder: "Claude Code 2.x, Cursor, Aider, plain terminal"
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: "I ran `python -m pytest -q` and reported whether it was green"
+        - label: "This is reproducible from a clean clone, or I said why it is not"
