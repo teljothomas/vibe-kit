@@ -1,6 +1,7 @@
 {
   "name": "vibe-kit-marketplace",
   "owner": { "name": "Jack" },
+  "description": "Spec-first build discipline for Claude Code: prerequisite interview, phase scaffold, read-scope guard, and gate enforcement.",
   "plugins": [
     {
       "name": "vibe-kit",

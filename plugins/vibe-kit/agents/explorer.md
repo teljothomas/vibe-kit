@@ -1,6 +1,6 @@
 ---
 name: explorer
-description: Reads files, logs, or test output that fall outside the current phase's Read: line and returns at most 10 lines. Use whenever the guard blocks a read, a gate failure needs diagnosis, or something must be located in the repo. Keeps dirty context out of the main session.
+description: "Reads files, logs, or test output that fall outside the current phase's Read: line and returns at most 10 lines. Use whenever the guard blocks a read, a gate failure needs diagnosis, or something must be located in the repo. Keeps dirty context out of the main session."
 model: haiku
 effort: low
 maxTurns: 12
