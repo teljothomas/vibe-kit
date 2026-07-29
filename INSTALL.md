@@ -128,33 +128,54 @@ Cursor, Aider, Codex, Windsurf, Continue, and a bare terminal. Run `vibe shims` 
 
 `vibe shims --check` exits 1 when any of them has drifted from `AGENTS.md`.
 
-### Porting the guard to Cursor — future work
+### Porting the guard to Cursor — specified, not implemented
 
-Cursor has been adding hooks (`beforeShellExecution`, `beforeReadFile`) that could carry a
-tier-1 port. It is **not** implemented here, deliberately: a guard that fails open is worse
-than no guard, because users believe they are protected. Before uncommenting anything, verify
-against current Cursor documentation that (a) the hook can return a *deny*, not just observe,
-and (b) something equivalent to a subagent exists — read-scope enforcement deadlocks without
-an escape hatch, which is exactly what `in_subagent()` provides in Claude Code.
+Cursor shipped hooks in 1.7 and they are capable enough to carry a real tier-1 port. Checked
+against Cursor's hooks documentation on 2026-07-29:
+
+| Requirement | Cursor |
+|---|---|
+| Block a shell command | `beforeShellExecution` — yes |
+| Block a **file read** | `beforeReadFile` — yes, and it fires before contents reach the model |
+| Project-level config | `.cursor/hooks.json` — so `vibe init` can ship it, same as the Claude Code plugin |
+| Subagent escape hatch | `subagentStart` / `subagentStop` carry a `subagent_type` |
+| Fail-closed option | `failClosed: true` per hook |
+
+That last-but-one row was the open question, and the answer is yes: read-scope enforcement
+deadlocks without a way for a quarantined reader to escape it, and Cursor has one.
+
+**The port is not a copy of `guard.py`, because the response contract differs.** This guard
+signals a block with exit code 2 and one line on stderr. Cursor reads a JSON object on stdout:
 
 ```jsonc
-// .cursor/hooks.json — SKETCH, NOT SUPPORTED. Verify the API before enabling.
+{ "continue": false, "permission": "deny", "userMessage": "...", "agentMessage": "..." }
+```
+
+So a port is `guard.py`'s decision logic behind a Cursor-shaped adapter — which is the right
+shape anyway, since the decision logic is the part worth sharing. Note also that Cursor's
+default is **fail-open**: a hook that crashes, times out, or prints malformed JSON lets the
+action through. The governance layer must therefore set `failClosed: true`, or a crashing
+guard silently stops protecting `docs/governance.json` while appearing installed.
+
+It is deliberately not implemented here rather than shipped half-working: a guard that fails
+open is worse than no guard, because users believe they are protected. The full contract a
+port must satisfy is in [`docs/meta-improvement.md`](docs/meta-improvement.md) §3.
+
+```jsonc
+// .cursor/hooks.json — sketch. Needs the stdout-JSON adapter described above; guard.py's
+// exit-2 signalling alone will not block anything in Cursor.
 // {
+//   "version": 1,
 //   "hooks": {
 //     "beforeShellExecution": [
-//       { "command": "python plugins/vibe-kit/scripts/guard.py" }
+//       { "command": "python .cursor/hooks/vibe-guard-adapter.py", "failClosed": true }
 //     ],
 //     "beforeReadFile": [
-//       { "command": "python plugins/vibe-kit/scripts/guard.py" }
+//       { "command": "python .cursor/hooks/vibe-guard-adapter.py", "failClosed": true }
 //     ]
 //   }
 // }
 ```
-
-The contract a port must satisfy is written out in
-[`docs/meta-improvement.md`](docs/meta-improvement.md) §3: one JSON event on stdin, exit 0 to
-allow, exit 2 with one line of reason on stderr to block, exit 0 on unparseable input, exit 0
-when `docs/state.json` is absent, and `VIBE_GUARD=off` as the escape.
 
 ## Publishing a fork
 

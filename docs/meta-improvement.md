@@ -220,10 +220,19 @@ assume, and cite the doc URL and the date you checked:
 4. Is the hook configured per-repo (shippable via `vibe init`) or only per-user (not
    shippable)?
 
-Cursor is the closest: `beforeShellExecution` and `beforeReadFile` hooks have been discussed.
-`INSTALL.md` carries a commented-out port sketch. **Verify the hook API is generally available
-and can return a deny before uncommenting it** — a guard that silently fails open is worse than
-no guard, because users will believe they are protected.
+**Cursor is already answered** — checked 2026-07-29, and the answers are in `INSTALL.md`
+under "Porting the guard to Cursor". Summary: `beforeShellExecution` and `beforeReadFile` both
+deny; `.cursor/hooks.json` is project-level so `vibe init` can ship it; `subagentStart` carries
+a `subagent_type`, so the escape hatch exists. Two traps, both of which will bite a naive port:
+
+- Cursor expects a **JSON object on stdout** (`{"permission": "deny", ...}`), not exit 2 with
+  stderr. `guard.py` cannot be pointed at Cursor unchanged — it needs an adapter around the
+  decision logic. Factor the decision out; do not fork the file.
+- Cursor's hooks **fail open** by default. A crashing or slow guard silently allows the action
+  while still appearing installed. Governance hooks must set `failClosed: true`.
+
+Re-verify both before implementing; hook APIs move. Then do Continue and Codex, which are open.
+For each, if the platform cannot block, say so and document it as tier 2+3 only.
 
 ### 3c. Ship or don't
 
