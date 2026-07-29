@@ -103,4 +103,76 @@ claude --debug   # dispatch the explorer agent, watch the guard's stdin payload
 ```
 
 If subagent reads are being blocked, set `VIBE_GUARD=off` in the subagent's environment
-or add the key your version uses to `in_subagent()` in `scripts/guard.py`.
+or add the key your version uses to `in_subagent()` in `scripts/guard.py`. The same
+workaround is documented in that function's docstring, next to the code you would change.
+
+The failure mode is safe: a key this guard does not recognise means the explorer is held to
+the phase's `Read:` line, not that governance is skipped. The governance checks never consult
+`in_subagent()` at all, so no payload-key drift can turn a protected-path write into an allow.
+
+## Other tools
+
+Tier 1 (the blocking guard hook) exists only in Claude Code today. Tiers 2 and 3 —
+`vibe hooks install` and the CI workflow — are tool-agnostic and are what bind governance in
+Cursor, Aider, Codex, Windsurf, Continue, and a bare terminal. Run `vibe shims` to project
+`AGENTS.md` into each tool's own config file:
+
+| Tool | File `vibe shims` writes |
+|---|---|
+| Cursor | `.cursor/rules/session.mdc` |
+| GitHub Copilot | `.github/copilot-instructions.md` |
+| Aider | `CONVENTIONS.md` + `.aider.conf.yml` (a `read:` directive pointing at it) |
+| Windsurf | `.windsurfrules` |
+| Continue | `.continue/rules.md` |
+| Codex, Amp, Gemini CLI | `AGENTS.md` itself — they read it natively |
+
+`vibe shims --check` exits 1 when any of them has drifted from `AGENTS.md`.
+
+### Porting the guard to Cursor — future work
+
+Cursor has been adding hooks (`beforeShellExecution`, `beforeReadFile`) that could carry a
+tier-1 port. It is **not** implemented here, deliberately: a guard that fails open is worse
+than no guard, because users believe they are protected. Before uncommenting anything, verify
+against current Cursor documentation that (a) the hook can return a *deny*, not just observe,
+and (b) something equivalent to a subagent exists — read-scope enforcement deadlocks without
+an escape hatch, which is exactly what `in_subagent()` provides in Claude Code.
+
+```jsonc
+// .cursor/hooks.json — SKETCH, NOT SUPPORTED. Verify the API before enabling.
+// {
+//   "hooks": {
+//     "beforeShellExecution": [
+//       { "command": "python plugins/vibe-kit/scripts/guard.py" }
+//     ],
+//     "beforeReadFile": [
+//       { "command": "python plugins/vibe-kit/scripts/guard.py" }
+//     ]
+//   }
+// }
+```
+
+The contract a port must satisfy is written out in
+[`docs/meta-improvement.md`](docs/meta-improvement.md) §3: one JSON event on stdin, exit 0 to
+allow, exit 2 with one line of reason on stderr to block, exit 0 on unparseable input, exit 0
+when `docs/state.json` is absent, and `VIBE_GUARD=off` as the escape.
+
+## Publishing a fork
+
+`scripts/repo-setup.sh` configures a GitHub repo in one pass: topics, Discussions, branch
+protection requiring the `gate` check, private vulnerability reporting, the version tag, and a
+draft release. It defaults to a dry run and changes nothing until you pass `--apply`.
+
+```bash
+./scripts/repo-setup.sh            # show what it would do
+./scripts/repo-setup.sh --apply    # do it
+```
+
+Branch protection is the step that matters. Tiers 1 and 2 are bypassable by design
+(`VIBE_GUARD=off`, `--no-verify`); CI is the backstop, and CI is only as unbypassable as the
+rule requiring it to pass. Without that rule the third tier does not exist.
+
+To start a new project from this repo as a template:
+
+```bash
+gh repo create myproj --template Teljo/vibe-kit --private --clone
+```

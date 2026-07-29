@@ -63,6 +63,17 @@ def in_subagent(payload):
 
     Key names vary by Claude Code version, so check several and allow an
     explicit env override.
+
+    Workaround, if explorer reads are being blocked on your version: the key naming the
+    subagent in the PreToolUse payload changed and is not in the tuple below. Find it with
+
+        claude --debug     # dispatch the explorer agent, watch the guard's stdin payload
+
+    then either add that key here, or set VIBE_GUARD=off in the subagent's environment. The
+    failure is safe in the sense that it over-blocks rather than under-blocks — a missed key
+    means the explorer is held to the phase's Read: line, not that governance is skipped. The
+    governance checks in main() never consult this function at all, so no payload-key drift can
+    turn a protected-path write into an allow.
     """
     if os.environ.get("VIBE_GUARD") == "off":
         return True
