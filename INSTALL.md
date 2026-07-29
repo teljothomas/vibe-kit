@@ -25,7 +25,7 @@ works too. From a clone, `python -m vibe` is equivalent to `vibe` — same entry
 ## 2. The Claude Code plugin
 
 ```bash
-/plugin marketplace add Teljo/vibe-kit
+/plugin marketplace add teljothomas/vibe-kit
 /plugin install vibe-kit@vibe-kit-marketplace
 ```
 
@@ -195,5 +195,5 @@ rule requiring it to pass. Without that rule the third tier does not exist.
 To start a new project from this repo as a template:
 
 ```bash
-gh repo create myproj --template Teljo/vibe-kit --private --clone
+gh repo create myproj --template teljothomas/vibe-kit --private --clone
 ```

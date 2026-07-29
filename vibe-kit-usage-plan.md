@@ -27,7 +27,7 @@ You install the **plugin** once. Vibe-init copies the **templates** fresh into e
 ## 1. One-time install (Claude Code)
 
 ```bash
-/plugin marketplace add Teljo/vibe-kit
+/plugin marketplace add teljothomas/vibe-kit
 /plugin install vibe-kit@vibe-kit-marketplace
 ```
 

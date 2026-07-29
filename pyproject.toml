@@ -47,9 +47,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Teljo/vibe-kit"
-Changelog = "https://github.com/Teljo/vibe-kit/blob/main/CHANGELOG.md"
-Issues = "https://github.com/Teljo/vibe-kit/issues"
+Homepage = "https://github.com/teljothomas/vibe-kit"
+Changelog = "https://github.com/teljothomas/vibe-kit/blob/main/CHANGELOG.md"
+Issues = "https://github.com/teljothomas/vibe-kit/issues"
 
 # Resolves to vibe.cli.main — __main__.py imports it at module scope and guards its own
 # sys.exit, so `vibe` and `python -m vibe` enter at exactly the same place.

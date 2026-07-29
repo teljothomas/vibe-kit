@@ -114,7 +114,7 @@ First complete release. Phases 00–13.
 - **Packaging, starter packs, CI, docs** (P13) — packs for `nextjs-app`, `fastapi-service`, and
   `cli-tool`, and `.github/workflows/vibe.yml` as the tier-3 backstop.
 
-[Unreleased]: https://github.com/Teljo/vibe-kit/compare/v2.2.0...HEAD
-[2.2.0]: https://github.com/Teljo/vibe-kit/releases/tag/v2.2.0
-[2.1.0]: https://github.com/Teljo/vibe-kit/releases/tag/v2.1.0
-[2.0.0]: https://github.com/Teljo/vibe-kit/releases/tag/v2.0.0
+[Unreleased]: https://github.com/teljothomas/vibe-kit/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/teljothomas/vibe-kit/releases/tag/v2.2.0
+[2.1.0]: https://github.com/teljothomas/vibe-kit/releases/tag/v2.1.0
+[2.0.0]: https://github.com/teljothomas/vibe-kit/releases/tag/v2.0.0

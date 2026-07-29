@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-OWNER="Teljo"
+OWNER="teljothomas"
 REPO="vibe-kit"
 SLUG="${OWNER}/${REPO}"
 TAG="v2.2.0"

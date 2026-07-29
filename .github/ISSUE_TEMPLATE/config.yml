@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or idea
-    url: https://github.com/Teljo/vibe-kit/discussions
+    url: https://github.com/teljothomas/vibe-kit/discussions
     about: Usage questions, "should I adopt this", and half-formed ideas go to Discussions.
   - name: Security vulnerability
-    url: https://github.com/Teljo/vibe-kit/security/advisories/new
+    url: https://github.com/teljothomas/vibe-kit/security/advisories/new
     about: Report privately. Note that the guard hook is a discipline mechanism, not a security boundary — see SECURITY.md.
   - name: Read the invariants first
-    url: https://github.com/Teljo/vibe-kit/blob/main/docs/invariants.md
+    url: https://github.com/teljothomas/vibe-kit/blob/main/docs/invariants.md
     about: 26 lines. Most proposals are answered by one of the 13.

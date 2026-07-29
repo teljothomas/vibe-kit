@@ -15,7 +15,7 @@ is made mechanical, and the model is never asked to remember it.
 
 ```bash
 pipx install vibe-kit                          # the CLI, on your machine, like git
-/plugin marketplace add Teljo/vibe-kit         # in Claude Code: the guard hook + skills
+/plugin marketplace add teljothomas/vibe-kit   # in Claude Code: the guard hook + skills
 /plugin install vibe-kit@vibe-kit-marketplace
 ```
 
