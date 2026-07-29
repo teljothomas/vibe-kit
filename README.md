@@ -1,12 +1,84 @@
 # vibe-kit
 
-A build protocol for AI coding agents. One spec, tiny per-tool shims, self-installing on the
-first vibe-coding prompt. See `vibe-bootstrap-kit.md` for the protocol itself.
+**A build protocol for AI coding agents, and the stdlib-only CLI that enforces it.**
 
-**v2.0** — the CLI (`vibe status|gate|approve|reject|verify|report|hooks|shims|doctor|init`),
-the guard hook, the git hook tier, and starter packs for `nextjs-app`, `fastapi-service`, and
-`cli-tool` are built and tested (see `docs/evidence/`, `docs/state.json`). `INSTALL.md` walks
-through installing the plugin; `vibe-kit-usage-plan.md` is the day-to-day operations manual.
+Not a framework, not an agent, not a server. A discipline layer that sits between you and
+whatever agent you already use. The thesis is one sentence: *prose instructions to an LLM decay
+over a long session; hooks, schemas, and scripts don't* — so every rule that can be mechanical
+is made mechanical, and the model is never asked to remember it.
+
+<!-- TODO: record asciinema of init→gate fail→context→pass -->
+
+---
+
+## Install
+
+```bash
+pipx install vibe-kit                          # the CLI, on your machine, like git
+/plugin marketplace add Teljo/vibe-kit         # in Claude Code: the guard hook + skills
+/plugin install vibe-kit@vibe-kit-marketplace
+```
+
+Full walkthrough, including the `~/.claude/CLAUDE.md` backstop rule and starter packs, in
+[`INSTALL.md`](INSTALL.md). Python 3.9+. No dependencies, ever.
+
+## The daily loop
+
+```bash
+vibe init                  # once per project: interview, contracts, phase files, gate
+vibe status                # phase, status, gate, deviations — ~300 tokens, never the raw state
+vibe context --phase 07    # the pack the agent reads: Read: line, sliced, deterministic
+scripts/gate --phase 07    # the one thing that must exit 0
+vibe approve 07            # yours, not the agent's — it is blocked from running this
+```
+
+## Enforcement tiers
+
+Three layers, weakest to strongest. Each is listed with how it is bypassed, because a
+protection whose limits are hidden is worse than one whose limits are known.
+
+| Tier | Mechanism | Cost | Bypass |
+|---|---|---|---|
+| 0 — prose | `AGENTS.md`, 38 lines | every session, forever | the model forgetting at turn 40 |
+| 1 — guard hook | `PreToolUse` exits 2: blocks reads outside the phase's `Read:` line, blocks writes to governance files unconditionally | **zero tokens** | `VIBE_GUARD=off` |
+| 2 — git hooks | `pre-commit` / `pre-push` / `prepare-commit-msg` from `vibe hooks install` | zero tokens | `--no-verify` |
+| 3 — CI | `.github/workflows/vibe.yml` — `vibe verify` + `scripts/gate` on every PR | zero tokens | only your branch protection rule |
+
+Tiers 1–3 cost nothing at rest (invariant 7) and say the same thing at turn 400 as at turn 4.
+Tier 3 is the only one not locally bypassable — and that is a property of your branch protection
+settings, not of this code. **The guard hook is a discipline mechanism, not a security
+boundary**; see [`SECURITY.md`](SECURITY.md).
+
+## What defines a project
+
+Four artifacts, and nothing else:
+
+| File | What it is | Who writes it |
+|---|---|---|
+| `docs/phases/phase-NN.md` | Read / Build / Gate / Mock / Out of scope, ~20 lines | you, before any code |
+| `docs/contracts/` | shapes as code, byte-stable after Phase 01 | you, once |
+| `docs/state.json` | machine state, capped ~300 tokens | scripts append, the model only reads |
+| `docs/decisions.md` | append-only rationale | appended, never edited |
+
+`state.json` is capped by construction rather than by request: you cannot bloat what you cannot
+hand-write. Append-only `decisions.md` is what keeps a prompt-cache prefix byte-stable.
+
+## Docs
+
+| | |
+|---|---|
+| [`INSTALL.md`](INSTALL.md) | install, starter packs, CI, verifying the guard |
+| [`AGENTS.md`](AGENTS.md) | the session protocol itself — the portable core |
+| [`docs/invariants.md`](docs/invariants.md) | the 13 invariants. 26 lines. The actual product |
+| [`docs/contracts/cli.md`](docs/contracts/cli.md) | command contract and exit codes |
+| [`docs/codes.md`](docs/codes.md) | the G/D/E output line grammars |
+| [`vibe-kit-usage-plan.md`](vibe-kit-usage-plan.md) | day-to-day operations manual |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | the three kinds of change, and the rejected-proposals table |
+| [`docs/meta-improvement.md`](docs/meta-improvement.md) | paste-able prompt for auditing and extending the protocol |
+| [`docs/archive/BUILD_PLAN.md`](docs/archive/BUILD_PLAN.md) | historical construction record. Not session input |
+
+17 subcommands. Uniform exit codes: **0** success, **1** check failed, **2** blocked by
+governance, **3** misconfiguration.
 
 ---
 
@@ -41,8 +113,6 @@ of `AGENTS.md` prose creates it.
 only thing a brand-new agent needs. The rest is what you add when the honor system stops
 scaling.
 
----
-
 ## When NOT to use this
 
 Adoption isn't free. Skip it if:
@@ -56,16 +126,12 @@ Adoption isn't free. Skip it if:
 
 The kit pays for itself when sessions outnumber your memory of what happened in them.
 
----
-
 ## Cost of adoption
 
 - One interview (~10 min) per project.
 - Writing contracts and phase files up front, before any code — the real cost.
 - A working gate command. If you can't answer "what must exit 0," the protocol has nothing to
   stand on.
-
----
 
 ## Human gate
 
@@ -82,23 +148,26 @@ could unset, and detection is heuristic. It stops accidents, not a determined by
 `git verify-tag`), is the actual guarantee: an agent with no configured private key
 cannot produce an approval that verifies.
 
----
+## On the efficiency claim
 
-## Install
+**The token savings are unmeasured.** Invariant 13 requires that claims are measured or marked
+unmeasured, and no controlled A/B build has been run, so this one is marked. What exists today:
+`vibe report --efficiency` emits every metric as `{value, unit, source, note}` with `source`
+either `measured` or `unmeasured`, and three of them (`context_selection_ratio`,
+`cache_hit_rate`, `hook_block_rate`) are hardcoded `unmeasured` because nothing collects the
+underlying data yet. Byte and file counts are labelled as proxies wherever they appear.
 
-Install vibe-kit as a Claude Code plugin — see `INSTALL.md` for the full walkthrough
-(`/plugin marketplace add`, `/plugin install`, the CLAUDE.md backstop rule). Then paste THE
-RULE (§0 of the spec) into your agent's global config once, per machine, for tools that don't
-read plugin manifests. Every future project inherits it.
+The mechanical claims are checkable and not the same thing: the guard hook loads zero tokens
+into context, `state.json` is capped at ~300 tokens by construction, and the pack layout is
+deterministic so a repeated read has a byte-identical prefix. Whether that nets out to fewer
+tokens per approved change on your project is exactly what has not been measured.
+[`docs/meta-improvement.md`](docs/meta-improvement.md) specifies the experiment.
 
-Starting a new project in a stack with a starter pack (`nextjs-app`, `fastapi-service`,
-`cli-tool` — under `plugins/vibe-kit/templates/packs/`) gets you a `policy.yaml` with
-`token_budget`/`models`/`module_roots` already filled in and a native `gate` in the stack's
-own language, on top of the interview `vibe-init` runs regardless of stack.
+## Contributing
 
----
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md), and the adopted/rejected proposals table it points
+at. If your idea is in that table, the burden is new evidence, not a restatement.
 
-## Contributing / proposals
+## License
 
-Read §8 of the spec first. It records what was proposed and rejected, with reasons. If your
-idea is in that table, the burden is on new evidence, not a restatement.
+[MIT](LICENSE).
