@@ -1,5 +1,29 @@
 # Install
 
+Two independent halves. The CLI works alone; the plugin is what adds tier-1 enforcement in
+Claude Code.
+
+## 1. The CLI
+
+```bash
+pipx install vibe-kit
+vibe --version
+```
+
+Python 3.9 or newer. No dependencies — stdlib only, and that is an invariant, not a current
+state of affairs.
+
+**Install it on the machine, never in a project.** Invariant 3: `vibe` is a machine-level tool
+like `git`. It does not belong in a project's `requirements.txt`, `pyproject.toml`,
+`package.json`, or virtualenv, and a governed project must never need it installed for its own
+gate to run — that is why `scripts/gate` is language-native and standalone.
+
+`pipx` is the recommended route for exactly that reason: it gives you a `vibe` on your PATH
+without putting the package inside any project's environment. `pip install --user vibe-kit`
+works too. From a clone, `python -m vibe` is equivalent to `vibe` — same entry point.
+
+## 2. The Claude Code plugin
+
 ```bash
 /plugin marketplace add Teljo/vibe-kit
 /plugin install vibe-kit@vibe-kit-marketplace

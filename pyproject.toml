@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibe-kit"
+version = "2.2.0"
+description = "A build protocol for AI coding agents, and the stdlib-only CLI that enforces it."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Teljo" }]
+keywords = [
+    "ai-agents",
+    "agentic-coding",
+    "llm-tooling",
+    "spec-driven-development",
+    "developer-tools",
+]
+
+# Invariant 3: vibe is a machine-level tool, never a project dependency. Like git.
+# Install it with pipx (or `pip install --user`), never into a project's virtualenv and
+# never in its requirements file.
+#
+# Invariant 5: stdlib only. This list stays empty. No yaml library — vibe/policy.py
+# hand-rolls the YAML subset it accepts. No pip installs, no required external binaries.
+# gitleaks is optional and its absence is handled, not required.
+dependencies = []
+
+# Floor is 3.9, not 3.8: vibe/gitutil.py uses str.removeprefix (3.9+), and
+# vibe/doctor.py's `python` check asserts MIN_PYTHON = (3, 9).
+requires-python = ">=3.9"
+
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Homepage = "https://github.com/Teljo/vibe-kit"
+Changelog = "https://github.com/Teljo/vibe-kit/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Teljo/vibe-kit/issues"
+
+# Resolves to vibe.cli.main — __main__.py imports it at module scope and guards its own
+# sys.exit, so `vibe` and `python -m vibe` enter at exactly the same place.
+[project.scripts]
+vibe = "vibe.__main__:main"
+
+[tool.setuptools]
+packages = ["vibe"]
+
+# No [tool.pytest.ini_options] here on purpose. pytest.ini is the authoritative config;
+# a second one would be two homes for one rule (invariant 11).
