@@ -456,3 +456,8 @@ supersede a prior decision.
   run that never happened. `slice.py`'s node selection was factored into `_select_nodes` and is
   now shared by `slice_python` and `slice_python_by_coverage` — same selection, different
   rendering; `slice_python`'s output is unchanged.
+- 2026-07-29 — Phase 27: adding `prepare-commit-msg` to `githooks.HOOK_NAMES` broke two
+  phase-08 tests that pinned the hook set as the literal `{"pre-commit", "pre-push"}`.
+  Both now assert against `githooks.HOOK_NAMES` itself, which is what they meant — the
+  hook set is owned by the module, and phase-27.md mandates the third hook. No phase-08
+  behaviour changed; the sibling tests in that file already iterated `HOOK_NAMES`.

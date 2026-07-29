@@ -23,7 +23,7 @@ def _hooks_dir(repo):
 class TestInstall:
     def test_install_creates_hooks(self, git_repo):
         installed = githooks.install(git_repo)
-        assert set(installed) == {"pre-commit", "pre-push"}
+        assert set(installed) == set(githooks.HOOK_NAMES)
         for name in githooks.HOOK_NAMES:
             hook = _hooks_dir(git_repo) / name
             assert hook.exists()
@@ -64,7 +64,7 @@ class TestUninstall:
     def test_uninstall_removes_hooks(self, git_repo):
         githooks.install(git_repo)
         removed = githooks.uninstall(git_repo)
-        assert set(removed) == {"pre-commit", "pre-push"}
+        assert set(removed) == set(githooks.HOOK_NAMES)
         for name in githooks.HOOK_NAMES:
             assert not (_hooks_dir(git_repo) / name).exists()
 

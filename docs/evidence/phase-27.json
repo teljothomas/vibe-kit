@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "phase": "27",
+  "started_at": "2026-07-29T01:11:39Z",
+  "completed_at": "2026-07-29T01:11:59Z",
+  "agent": {
+    "client": "claude-code",
+    "model": "unknown",
+    "source": "claude-code-transcript"
+  },
+  "gate": {
+    "command": "scripts/gate --phase 27",
+    "exit_code": 0,
+    "summary": "PASS",
+    "output_line": "G-PASS phase-27"
+  },
+  "diff": {
+    "base": "5bef9cd",
+    "head": "uncommitted",
+    "files_changed": 8,
+    "insertions": 294,
+    "deletions": 9,
+    "files": [
+      "docs/decisions.md",
+      "docs/state.json",
+      "scripts/gate",
+      "tests/phase08/test_install_uninstall.py",
+      "vibe/budget.py",
+      "vibe/cli.py",
+      "vibe/githooks.py",
+      "vibe/policy.py"
+    ]
+  },
+  "declared_build": [
+    "0.5/0.1",
+    "budget-state.json",
+    "docs/budget-state.json",
+    "docs/cache/context-log.jsonl",
+    "efficiency.json",
+    "efficiency.token",
+    "githooks.py",
+    "policy.yaml"
+  ],
+  "deviations": [
+    "docs/decisions.md",
+    "docs/state.json",
+    "scripts/gate",
+    "tests/phase08/test_install_uninstall.py",
+    "vibe/budget.py",
+    "vibe/cli.py",
+    "vibe/githooks.py",
+    "vibe/policy.py"
+  ],
+  "policy": {
+    "violations": [],
+    "requires_human": []
+  },
+  "secrets": {
+    "scanned": true,
+    "findings": 8
+  }
+}

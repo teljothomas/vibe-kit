@@ -8,11 +8,13 @@ Stdlib only (invariant 5).
 """
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
 from pathlib import Path
 
+from . import budget as budget_mod
 from . import governance as governance_mod
 from . import policy as policy_mod
 from . import secrets as secrets_mod
@@ -20,7 +22,11 @@ from . import state as state_mod
 
 SENTINEL = "# vibe-managed"
 
-HOOK_NAMES = ("pre-commit", "pre-push")
+HOOK_NAMES = ("pre-commit", "pre-push", "prepare-commit-msg")
+
+TRAILER_KEY = "Vibe-Tokens"
+_TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:", re.MULTILINE)
+_ANY_TRAILER_RE = re.compile(r"^[A-Za-z][A-Za-z-]*: ")
 
 # Template: a thin Python shim that delegates to ``python -m vibe.githooks``.
 # The shim is self-contained (no vibe imports) so it works even when vibe is
@@ -46,7 +52,7 @@ fi
 ':'''
 import subprocess, sys
 rc = subprocess.run(
-    [sys.executable, "-m", "vibe.githooks", "{hook_name}"],
+    [sys.executable, "-m", "vibe.githooks", "{hook_name}"] + sys.argv[1:],
     cwd=subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
         capture_output=True, text=True, check=True,
@@ -225,6 +231,48 @@ def pre_commit_check(repo_root="."):
     return True, None
 
 
+def _insert_trailer(text, trailer):
+    """Append `trailer` after the last real message line, above git's `#` comment block.
+
+    Appending at the very end would land the trailer after the comments git strips; it
+    survives, but scissors-mode (`--verbose`) diffs would sit between message and trailer.
+    A blank separator line goes in only when the message doesn't already end in a trailer
+    block, so `Co-Authored-By:`-style footers stay one contiguous group.
+    """
+    lines = text.splitlines()
+    last = -1
+    for i, line in enumerate(lines):
+        if line.strip() and not line.lstrip().startswith("#"):
+            last = i
+
+    block = [trailer] if last >= 0 and _ANY_TRAILER_RE.match(lines[last]) else ["", trailer]
+    lines[last + 1:last + 1] = block
+    return "\n".join(lines) + "\n"
+
+
+def prepare_commit_msg_check(msg_path, repo_root="."):
+    """Append `Vibe-Tokens: <n|proxy:<bytes>|unmeasured>` when the trailer is absent.
+
+    Idempotent by construction: a message that already carries the trailer is left byte
+    for byte alone, so an amend or a rebase can't stack a second copy.
+    """
+    repo_root = Path(repo_root).resolve()
+    path = Path(msg_path)
+    if not path.is_absolute():
+        path = repo_root / path
+    if not path.exists():
+        return True, None
+
+    text = path.read_text(encoding="utf-8")
+    if _TRAILER_RE.search(text):
+        return True, None
+
+    st, _cfg = _load_repo(repo_root)
+    value = budget_mod.trailer_value(phase=st.get("phase"))
+    path.write_text(_insert_trailer(text, f"{TRAILER_KEY}: {value}"), encoding="utf-8")
+    return True, None
+
+
 def pre_push_check(repo_root="."):
     """Run pre-push enforcement.  Returns (ok, message|None)."""
     repo_root = str(Path(repo_root).resolve())
@@ -247,7 +295,10 @@ def pre_push_check(repo_root="."):
 
 def main():
     if len(sys.argv) < 2:
-        print("usage: python -m vibe.githooks <pre-commit|pre-push>", file=sys.stderr)
+        print(
+            "usage: python -m vibe.githooks <pre-commit|pre-push|prepare-commit-msg>",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     hook = sys.argv[1]
@@ -257,6 +308,11 @@ def main():
         ok, msg = pre_commit_check(repo_root)
     elif hook == "pre-push":
         ok, msg = pre_push_check(repo_root)
+    elif hook == "prepare-commit-msg":
+        # git passes <msg-file> [<source> [<sha>]]; no file means nothing to annotate.
+        ok, msg = (True, None) if len(sys.argv) < 3 else prepare_commit_msg_check(
+            sys.argv[2], repo_root
+        )
     else:
         print(f"unknown hook: {hook}", file=sys.stderr)
         sys.exit(1)

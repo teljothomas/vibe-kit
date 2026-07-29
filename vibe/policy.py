@@ -9,25 +9,36 @@ Accepted top-level blocks:
   models:          mapping {allowed: list, default: str}  (parsed, unused until P16)
   module_roots:    list of path strings (parsed, unused until P14's cache builder)
   context:         mapping {tier_default: str, by_phase: mapping}  (P22 `vibe context --tier`)
+  efficiency:      mapping {kp: float, ki: float, floor: int, ceiling: int}
+                   (P27 `vibe budget --tune` PI gains and clamp bounds)
 
 Any construct outside this subset → sys.exit(3) with one line naming the line.
 """
 import fnmatch
+import re
 import sys
 from collections import namedtuple
 from pathlib import Path
 
 PolicyResult = namedtuple("PolicyResult", ["violations", "requires_human"])
 
+_FLOAT_RE = re.compile(r"^[+-]?\d+\.\d+([eE][+-]?\d+)?$")
+
 _SCALAR_KEYS = {"max_files_changed", "max_insertions"}
 _LIST_KEYS = {"require_human", "banned_deps", "module_roots"}
-_MAP_KEYS = {"token_budget", "models", "context"}
+_MAP_KEYS = {"token_budget", "models", "context", "efficiency"}
 _ALL_KEYS = _SCALAR_KEYS | _LIST_KEYS | _MAP_KEYS
 
 _TOKEN_BUDGET_KEYS = {"per_phase", "total", "by_phase", "by_stage"}
 _MODELS_KEYS = {"allowed", "default", "routes"}
 _CONTEXT_KEYS = {"tier_default", "by_phase"}
-_SUBKEYS_BY_MAP_KEY = {"token_budget": _TOKEN_BUDGET_KEYS, "models": _MODELS_KEYS, "context": _CONTEXT_KEYS}
+_EFFICIENCY_KEYS = {"kp", "ki", "floor", "ceiling"}
+_SUBKEYS_BY_MAP_KEY = {
+    "token_budget": _TOKEN_BUDGET_KEYS,
+    "models": _MODELS_KEYS,
+    "context": _CONTEXT_KEYS,
+    "efficiency": _EFFICIENCY_KEYS,
+}
 _NESTED_MAP_SUBKEYS = {"by_phase", "by_stage", "routes"}
 
 DEFAULT_POLICY = {
@@ -39,6 +50,7 @@ DEFAULT_POLICY = {
     "token_budget": {},
     "models": {},
     "context": {},
+    "efficiency": {},
 }
 
 
@@ -79,6 +91,10 @@ def _parse_scalar(value_str, lineno, line):
         return int(s)
     except ValueError:
         pass
+    # Float — decimal digits only, so "inf"/"nan"/"1.2.3" stay plain strings
+    # (P27's efficiency.kp/ki are fractional gains).
+    if _FLOAT_RE.match(s):
+        return float(s)
     # Plain string
     return s
 
@@ -103,6 +119,7 @@ def _parse(text):
     result["token_budget"] = dict(result["token_budget"])
     result["models"] = dict(result["models"])
     result["context"] = dict(result["context"])
+    result["efficiency"] = dict(result["efficiency"])
 
     lines = text.splitlines()
     i = 0

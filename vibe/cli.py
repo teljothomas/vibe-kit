@@ -140,6 +140,11 @@ def build_parser():
     p_budget = sub.add_parser("budget", help="resolve a phase's token budget and report spend")
     p_budget.add_argument("--phase")
     p_budget.add_argument("--set", dest="set_value", type=int, help="override spent, for this report only")
+    p_budget.add_argument(
+        "--tune", action="store_true",
+        help="replay the evidence ledger through the PI loop and write "
+             "docs/budget-state.json (a recommendation; policy.yaml is never written)",
+    )
 
     p_route = sub.add_parser("route", help="print the configured model id for a work stage")
     p_route.add_argument("stage", choices=router_mod.STAGES)
@@ -401,6 +406,11 @@ def cmd_gate(args):
     for dev in deviations:
         print(_deviation_line(dev))
 
+    # P27: advisory only — enforcement above is still governance efficiency.token_budget.
+    advisory = _budget_advisory()
+    if advisory:
+        print(advisory)
+
     if is_current:
         state["active_deviations"] = deviations
         state_mod.append_log(state, {
@@ -543,11 +553,38 @@ def _fmt_opt(value, unset_label):
     return unset_label if value is None else str(value)
 
 
+def _budget_advisory():
+    """One line naming the standing recommendation, or None when --tune never ran."""
+    state = budget_mod.read_state()
+    if not state:
+        return None
+    clamped = state.get("clamped_by")
+    return (
+        f"advisory: recommended_budget="
+        f"{_fmt_opt(state.get('recommended_budget'), 'unset')} "
+        f"tier={state.get('recommended_tier', 'standard')}"
+        + (f" (clamped by {clamped})" if clamped else "")
+    )
+
+
 def cmd_budget(args):
     state = state_mod.load()
     phase = args.phase or state["phase"]
     config = governance_mod.load()
     policy = _load_policy(config)
+
+    if args.tune:
+        tuned, counts = budget_mod.tune(policy)
+        clamped = tuned["clamped_by"]
+        print(
+            f"tuned: recommended_budget="
+            f"{_fmt_opt(tuned['recommended_budget'], 'unset')} "
+            f"tier={tuned['recommended_tier']} "
+            f"clamped_by={clamped or 'none'} "
+            f"({counts['measured']} measured, {counts['proxy']} proxy)"
+        )
+        return 0
+
     rpt = budget_mod.report(policy, phase=phase, override_spent=args.set_value)
     print(
         f"phase {phase}: budget={_fmt_opt(rpt['budget'], 'unset')} "
