@@ -58,10 +58,23 @@ fi
 # ---------------------------------------------------------------------------
 # Both CI workflows trigger on `push: branches: [main]`, and branch protection below
 # targets main. A repo still on master gets neither.
+#
+# Renaming master while checked out somewhere else is how you publish the wrong tree: the
+# rename moves whatever master points at, which need not be the work you are releasing, and
+# every later step (push, tag, release notes, protection) then targets that. So the only
+# branch this will rename is one you are standing on.
 current_branch="$(git rev-parse --abbrev-ref HEAD)"
-if [ "$current_branch" != "$DEFAULT_BRANCH" ] && git show-ref -q --verify "refs/heads/master"; then
-  echo "note: local default branch is 'master'; workflows and protection target '$DEFAULT_BRANCH'"
-  run git branch -M master "$DEFAULT_BRANCH"
+if [ "$current_branch" != "$DEFAULT_BRANCH" ]; then
+  if [ "$current_branch" = "master" ]; then
+    echo "note: local default branch is 'master'; workflows and protection target '$DEFAULT_BRANCH'"
+    run git branch -M master "$DEFAULT_BRANCH"
+  else
+    echo "refusing: on branch '$current_branch', not '$DEFAULT_BRANCH'." >&2
+    echo "This script publishes '$DEFAULT_BRANCH' and tags ${TAG}. Check out the branch you" >&2
+    echo "intend to release first, e.g.:" >&2
+    echo "    git checkout master && git merge --ff-only $current_branch && git branch -M $DEFAULT_BRANCH" >&2
+    exit 3
+  fi
 fi
 
 if gh repo view "$SLUG" >/dev/null 2>&1; then
