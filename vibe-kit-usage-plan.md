@@ -27,15 +27,17 @@ You install the **plugin** once. Vibe-init copies the **templates** fresh into e
 ## 1. One-time install (Claude Code)
 
 ```bash
-cd vibe-kit
-git init && git add . && git commit -m "vibe-kit v2"
-git remote add origin <your-private-repo-url>
-git push -u origin main
+/plugin marketplace add Teljo/vibe-kit
+/plugin install vibe-kit@vibe-kit-marketplace
 ```
 
+To run a private fork instead, push this repo somewhere you control and point the
+marketplace at that owner — the two commands are otherwise identical:
+
 ```bash
-/plugin marketplace add <you>/vibe-kit
-/plugin install vibe-kit@vibe-kit-marketplace
+gh repo create <your-org>/vibe-kit --private --source=. --push
+# then, in Claude Code:
+/plugin marketplace add <your-org>/vibe-kit
 ```
 
 Add the 3-line backstop to `~/.claude/CLAUDE.md` (covers the rare case where skill

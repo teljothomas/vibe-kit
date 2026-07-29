@@ -1,7 +1,7 @@
 # Install
 
 ```bash
-/plugin marketplace add <you>/vibe-kit
+/plugin marketplace add Teljo/vibe-kit
 /plugin install vibe-kit@vibe-kit-marketplace
 ```
 

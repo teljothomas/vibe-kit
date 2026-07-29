@@ -195,8 +195,8 @@ Because §4 lives there, a new tool needs zero setup beyond THE RULE if it suppo
 Keep this kit as a GitHub **template repo** (`vibe-kit`):
 
 ```
-gh repo create myproj --template you/vibe-kit --private --clone
-# or: npx degit you/vibe-kit myproj
+gh repo create myproj --template Teljo/vibe-kit --private --clone
+# or: npx degit Teljo/vibe-kit myproj
 ```
 
 Shims are 3–10 line pointers. Update the protocol in one place; every tool and every new
