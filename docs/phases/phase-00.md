@@ -1,5 +1,5 @@
 # Phase 00 — Foundation and dogfood harness
-Read: BUILD_PLAN.md §1, §2
+Read: docs/archive/BUILD_PLAN.md §1, §2
 Build: vibe/ package skeleton (__main__.py dispatching to cli.py, cli.py wired for
   --version only, errors.py with VibeError exit-code subclasses matching §2.5);
   tests/ with pytest config; scripts/gate (Python, stdlib) implementing §2.6 for this

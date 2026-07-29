@@ -461,3 +461,23 @@ supersede a prior decision.
   Both now assert against `githooks.HOOK_NAMES` itself, which is what they meant — the
   hook set is owned by the module, and phase-27.md mandates the third hook. No phase-08
   behaviour changed; the sibling tests in that file already iterated `HOOK_NAMES`.
+- 2026-07-29 — Release prep: `BUILD_PLAN.md` moved to `docs/archive/BUILD_PLAN.md` with a
+  header naming its canonical successors. Only two references were rewritten — the `Read:`
+  lines of phase-00.md and phase-01.md, which `guard.py` resolves as real filesystem paths
+  (AGENTS.md §Amendments permits fixing a `Read:` line without approval) — plus the
+  navigational pointer in CLAUDE.md. Every reference of the form `BUILD_PLAN.md §2.4` was
+  deliberately left alone: those cite the document by name, not by path, and the identical
+  strings appear in `docs/contracts/*.schema.json` and `cli.md`, which invariant 6 freezes
+  byte-for-byte. Rewriting the docstrings while the contracts could not be touched would have
+  produced two spellings of one citation, which invariant 11 exists to prevent. One rule
+  instead: `BUILD_PLAN.md §X` is a citation; the file's location is recorded once, in CLAUDE.md
+  and in the archived file's own header.
+- 2026-07-29 — Release prep: full-history secret scan run over all 642 objects reachable from
+  every ref (380 text blobs), applying `vibe/secrets.py`'s own `_PATTERNS` table — gitleaks and
+  trufflehog are not installed and there is no network to fetch them. 11 matches, all of them
+  fixtures inside `tests/phase09/test_secrets.py` and `test_integration.py`: AWS's own published
+  documentation placeholder key, alphabet-sequence tokens, and a PEM header whose body is the
+  literal word `data`. No real credential has ever been committed, and `.ai-os/` appears in zero
+  objects in history. Writing this entry tripped the pre-commit scanner on the first attempt,
+  because quoting the placeholder verbatim is indistinguishable from leaking it — the finding is
+  correct behaviour, so the entry describes the fixtures instead of reproducing them.

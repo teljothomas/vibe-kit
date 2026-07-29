@@ -1,3 +1,24 @@
+# Historical construction record — superseded by docs/invariants.md and docs/phases/
+
+This is the plan the build was executed from, kept for provenance. It is **not** session
+input and nothing should read it to do work. Everything still authoritative was transcribed
+out of it and now lives in its own canonical home:
+
+| Was | Now |
+|---|---|
+| §0 invariants | [`docs/invariants.md`](../invariants.md) |
+| §2 contracts | [`docs/contracts/`](../contracts/) — byte-stable, amendment-only |
+| §3 phase specs | [`docs/phases/phase-NN.md`](../phases/) |
+| §5 risks | [`docs/risks.md`](../risks.md) |
+
+Those transcriptions cost ~2k tokens to load; this file costs ~11.6k. Prefer them.
+
+References of the form `BUILD_PLAN.md §2.4` throughout the codebase cite *this document* by
+name, not by path — they were deliberately left unrewritten when it moved here, because the
+same strings appear in `docs/contracts/`, which invariant 6 freezes.
+
+---
+
 # vibe-kit v2 — Build Plan
 
 Execution spec for Sonnet 5. Eighteen phases, each independently shippable and gateable.

@@ -1,5 +1,5 @@
 # Phase 01 — State v2 and governance core
-Read: BUILD_PLAN.md §2.1, §2.2, plugins/vibe-kit/templates/state.json
+Read: docs/archive/BUILD_PLAN.md §2.1, §2.2, plugins/vibe-kit/templates/state.json
 Build: vibe/state.py (load/save/migrate, transition validation, log append);
   vibe/governance.py (load with defaults, resolve human_gate, expand protected_paths
   globs); docs/contracts/{state,governance,evidence,approval}.schema.json and
