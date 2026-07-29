@@ -481,3 +481,14 @@ supersede a prior decision.
   objects in history. Writing this entry tripped the pre-commit scanner on the first attempt,
   because quoting the placeholder verbatim is indistinguishable from leaking it — the finding is
   correct behaviour, so the entry describes the fixtures instead of reproducing them.
+- 2026-07-29 — Release prep: `shims.build_aider` was returning only its header comment, so
+  every generated `.aider.conf.yml` was an empty config and Aider loaded no protocol at all —
+  while `vibe shims --check` reported the whole set in sync, because it compares against the
+  same broken builder. It now emits `read: [CONVENTIONS.md]`. The AGENTS.md body is
+  deliberately *not* appended: `.aider.conf.yml` is parsed as YAML, and a markdown body after a
+  mapping key is a root-level scalar following a mapping, which fails to parse. `CONVENTIONS.md`
+  already holds that body, written by `build_md` from the same source in the same run, so
+  pointing at it keeps one rule in one home (invariant 11). The new test asserts the directive,
+  asserts the referenced file exists and carries the protocol text, and asserts every line of
+  the config is still comment-or-mapping — a regression to a lone comment, or a "fix" that
+  inlines the body, fails it.
