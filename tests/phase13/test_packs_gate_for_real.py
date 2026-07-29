@@ -27,6 +27,16 @@ def copy_pack(pack, tmp_path):
 
 NODE_AVAILABLE = shutil.which("node") is not None
 
+# The cli-tool pack's gate validates pyproject.toml with `tomllib`, which is stdlib only from
+# 3.11. Below that its _check_pyproject() returns "tomllib unavailable — Python >= 3.11
+# required" and the gate exits non-zero by design, so the two tests that exercise that check
+# describe a constraint of the pack, not of vibe. Guarding them here rather than loosening the
+# gate keeps the pack honest about what it needs (invariant 4: the gate stays dumb and native).
+HAS_TOMLLIB = sys.version_info >= (3, 11)
+requires_tomllib = pytest.mark.skipif(
+    not HAS_TOMLLIB, reason="cli-tool pack gate needs tomllib (Python >= 3.11)"
+)
+
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="node not on PATH")
 def test_nextjs_app_pack_gates_for_real(tmp_path):
@@ -148,6 +158,7 @@ def test_fastapi_service_pack_gate_never_imports_fastapi_at_scaffold_phase(tmp_p
 # cli-tool — argparse (stdlib), tomllib for packaging metadata
 # ---------------------------------------------------------------------------
 
+@requires_tomllib
 def test_cli_tool_pack_gates_for_real(tmp_path):
     root = copy_pack("cli-tool", tmp_path)
     (root / "cli").mkdir()
@@ -195,6 +206,7 @@ def test_cli_tool_pack_gates_for_real(tmp_path):
         assert result.stdout.startswith("PASS")
 
 
+@requires_tomllib
 def test_cli_tool_pack_gate_fails_on_broken_pyproject(tmp_path):
     root = copy_pack("cli-tool", tmp_path)
     (root / "cli").mkdir()
