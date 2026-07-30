@@ -99,7 +99,18 @@ run gh repo edit "$SLUG" \
   --delete-branch-on-merge
 
 # ---------------------------------------------------------------------------
-# 2. Branch protection — the only tier that is not locally bypassable
+# 2. Tag and push — must happen before branch protection (step 3), because
+#    the protection API 404s until the branch exists on GitHub.
+# ---------------------------------------------------------------------------
+if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+  echo "tag ${TAG} exists locally"
+else
+  run git tag -a "$TAG" -m "vibe-kit ${TAG}"
+fi
+run git push origin "$DEFAULT_BRANCH" --tags
+
+# ---------------------------------------------------------------------------
+# 3. Branch protection — the only tier that is not locally bypassable
 # ---------------------------------------------------------------------------
 # Tier 1 (guard hook) and tier 2 (git hooks) are both bypassable by design: VIBE_GUARD=off
 # and --no-verify. CI is the backstop, and CI is only as unbypassable as this rule. Without
@@ -123,20 +134,13 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Private vulnerability reporting — SECURITY.md points at it
+# 4. Private vulnerability reporting — SECURITY.md points at it
 # ---------------------------------------------------------------------------
 run gh api -X PUT "repos/${SLUG}/private-vulnerability-reporting"
 
 # ---------------------------------------------------------------------------
-# 4. Tag and release
+# 5. Release
 # ---------------------------------------------------------------------------
-if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-  echo "tag ${TAG} exists locally"
-else
-  run git tag -a "$TAG" -m "vibe-kit ${TAG}"
-fi
-run git push origin "$DEFAULT_BRANCH" --tags
-
 # Draft, not published: read the generated notes against CHANGELOG.md before it goes live.
 # --notes-start-tag is deliberately omitted: v2.0.0 and v2.1.0 were never tagged (they were
 # phase completions, not git tags), so v2.2.0 is the first tag in the repo and generated notes

@@ -53,7 +53,9 @@ class TestRegexScan:
 
     def test_generic_secret_assignment(self, tmp_path):
         f = tmp_path / "app.py"
-        f.write_text('API_KEY = "sk_live_ABCDEFGHIJKLMNOPqrstuvwxyz123456"\n')
+        # Concatenated to prevent GitHub push-protection from flagging the test fixture.
+        fake_key = "sk_" + "live_ABCDEFGHIJKLMNOPqrstuvwxyz123456"
+        f.write_text(f'API_KEY = "{fake_key}"\n')
         result = secrets_mod.scan(str(tmp_path), staged_files=["app.py"])
         assert result.findings > 0
         assert any("generic secret" in d for d in result.details)
