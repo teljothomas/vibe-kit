@@ -34,3 +34,5 @@ docs/budget-state.json
 
 # Written by `pip install -e .` / setuptools. Rebuildable from setup.py or pyproject.toml.
 *.egg-info/
+build/
+
