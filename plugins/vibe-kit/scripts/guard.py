@@ -122,6 +122,12 @@ def allowed_paths(root):
         return allow
     rel = f"docs/phases/phase-{phase}.md"
     allow.add(rel)
+    # The assembled context pack (and repair pack) are the intended read surface for a
+    # phase in progress — AGENTS.md step 3 reads the pack, not each Read: file by hand.
+    # Without these two, `vibe context --phase NN` would build a file the guard then
+    # blocks reading, forcing the manual-read cascade this hook exists to prevent.
+    allow.add(f"docs/phases/phase-{phase}.context.md")
+    allow.add(f"docs/phases/phase-{phase}.repair.md")
     try:
         with open(os.path.join(root, rel)) as f:
             body = f.read()

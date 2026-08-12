@@ -5,7 +5,11 @@ One phase per session. Do not batch.
 ## Start a phase — read exactly this, in this order
 1. `vibe status` — phase, status, gate, deviations. Never read `docs/state.json` directly.
 2. `docs/phases/phase-NN.md` — the complete contract for this phase. Already written.
-3. The files named on that file's `Read:` line.
+3. `vibe context --phase NN`, then read the single `docs/phases/phase-NN.context.md` it
+   builds — not the files named on the `Read:` line one by one. The pack already inlines
+   them (plus cached contracts/architecture summaries) into one bounded, deterministic
+   file; reading the line's files individually is the manual-read cascade this step
+   exists to avoid, and it is what the read-scope guard is enforcing against.
 4. `docs/invariants.md` — only when the phase changes architecture or contracts.
 
 That list is exhaustive. Steps 1-3 cost ~2k tokens; there is no fourth source you need.
