@@ -7,6 +7,11 @@ VIBE_TOKENS_SPENT env adapter for other clients, otherwise source
 "unmeasured" and spent None. The byte-proxy (context pack size) is always
 computed and always labelled a proxy, independent of whether spend measured.
 
+Transcript spend is reported in *cost-equivalent* tokens: the four usage counters
+weighted by COST_WEIGHTS rather than summed flat, because output, cache-write and
+cache-read tokens do not cost the same as input tokens. `report()` carries both the
+unit and the naive raw sum so the two meters are never mistaken for each other.
+
 Phase 27 adds the feedback loop: tune() replays the evidence ledger through a PI
 controller and writes docs/budget-state.json as a recommendation. It never writes
 policy.yaml (invariant 2) and never changes what the gate enforces.
@@ -27,6 +32,25 @@ DEFAULT_KI = 0.1
 
 _SANITIZE_RE = re.compile(r"[:\\/ ]")
 _EFFICIENCY_FILE_RE = re.compile(r"^phase-(\d{2})\.efficiency\.json$")
+
+# Anthropic cost weights, normalized so a base input token = 1.0. Summing the four
+# usage counters at equal weight is not a cost meter: an output token costs 5x an
+# input token and a cache-read token costs a tenth of one, so a raw sum overstates
+# cache-heavy sessions by several times. The weighted sum is reported in
+# "cost-equivalent tokens" — one unit is one base input token's worth of spend —
+# which is the unit token_budget is meant to be compared against.
+#
+# Ratios are stable across the current model line; only the base rate moves:
+#   Opus   input $15/M  output $75/M  cache write $18.75/M  cache read $1.50/M
+#   Sonnet input  $3/M  output $15/M  cache write  $3.75/M  cache read $0.30/M
+COST_WEIGHTS = {
+    "input_tokens": 1.0,
+    "output_tokens": 5.0,
+    "cache_creation_input_tokens": 1.25,
+    "cache_read_input_tokens": 0.1,
+}
+COST_EQUIVALENT = "cost-equivalent-tokens"
+RAW = "raw-tokens"
 
 
 def resolve_budget(policy, phase=None, stage=None):
@@ -76,9 +100,15 @@ def discover_transcript(environ=None, home=None, cwd=None):
     return candidate if candidate.exists() else None
 
 
-def _sum_transcript_usage(path):
-    """Sum usage token fields across a session JSONL. None if no usage record found."""
-    total = 0
+def transcript_usage(path):
+    """Per-field usage totals for a session JSONL, plus both meters.
+
+    Returns a dict with the four raw counters, `raw_total` (their naive sum, kept
+    only so the two meters can be compared), and `cost_equivalent` (the
+    COST_WEIGHTS-weighted sum, which is what spend actually is). None when the
+    transcript holds no usage record at all.
+    """
+    counts = dict.fromkeys(COST_WEIGHTS, 0)
     found = False
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -94,35 +124,61 @@ def _sum_transcript_usage(path):
             if not usage:
                 continue
             found = True
-            total += usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
-            total += usage.get("cache_creation_input_tokens", 0)
-            total += usage.get("cache_read_input_tokens", 0)
-    return total if found else None
+            for field in counts:
+                counts[field] += usage.get(field, 0) or 0
+    if not found:
+        return None
+    counts["raw_total"] = sum(counts[f] for f in COST_WEIGHTS)
+    counts["cost_equivalent"] = int(
+        round(sum(counts[f] * w for f, w in COST_WEIGHTS.items()))
+    )
+    return counts
 
 
-def resolve_spend(environ=None):
+def _sum_transcript_usage(path):
+    """Cost-equivalent spend for a session JSONL. None if no usage record found."""
+    usage = transcript_usage(path)
+    return usage["cost_equivalent"] if usage is not None else None
+
+
+def spend_detail(environ=None):
     """Resolve measured spend: transcript adapter -> env adapter -> unmeasured.
 
-    Returns (spent: int|None, source: str) — source is always one of
-    "claude-code-transcript", "env", "unmeasured" (invariant 13: null +
-    "unmeasured", never an estimate dressed as a measurement).
+    Returns (spent, source, unit, raw_total). The transcript adapter reports
+    cost-equivalent tokens and carries the naive raw sum alongside it so the two
+    meters are never confused. The env adapter reports whatever integer the caller
+    supplied, so its unit is raw tokens and its raw_total is None — vibe does not
+    know the mix behind an externally supplied number and will not invent one.
     """
     environ = os.environ if environ is None else environ
 
     transcript = discover_transcript(environ=environ)
     if transcript is not None:
-        total = _sum_transcript_usage(transcript)
-        if total is not None:
-            return total, "claude-code-transcript"
+        usage = transcript_usage(transcript)
+        if usage is not None:
+            return (
+                usage["cost_equivalent"],
+                "claude-code-transcript",
+                COST_EQUIVALENT,
+                usage["raw_total"],
+            )
 
     env_value = environ.get("VIBE_TOKENS_SPENT")
     if env_value:
         try:
-            return int(env_value), "env"
+            return int(env_value), "env", RAW, None
         except ValueError:
             pass
 
-    return None, "unmeasured"
+    return None, "unmeasured", None, None
+
+
+def resolve_spend(environ=None):
+    """(spent: int|None, source: str) — source is always one of
+    "claude-code-transcript", "env", "unmeasured" (invariant 13: null +
+    "unmeasured", never an estimate dressed as a measurement)."""
+    spent, source, _unit, _raw = spend_detail(environ=environ)
+    return spent, source
 
 
 def byte_proxy(phase):
@@ -137,9 +193,9 @@ def report(policy, *, phase=None, stage=None, environ=None, override_spent=None)
     """Full budget report: budget, spent, remaining, source, over_budget, proxy_bytes."""
     budget = resolve_budget(policy, phase=phase, stage=stage)
     if override_spent is not None:
-        spent, source = override_spent, "set"
+        spent, source, unit, raw_total = override_spent, "set", RAW, None
     else:
-        spent, source = resolve_spend(environ=environ)
+        spent, source, unit, raw_total = spend_detail(environ=environ)
     remaining = budget - spent if (budget is not None and spent is not None) else None
     over_budget = bool(budget is not None and spent is not None and spent > budget)
     return {
@@ -147,6 +203,8 @@ def report(policy, *, phase=None, stage=None, environ=None, override_spent=None)
         "stage": stage,
         "budget": budget,
         "spent": spent,
+        "unit": unit,
+        "raw_tokens": raw_total,
         "remaining": remaining,
         "source": source,
         "over_budget": over_budget,
@@ -300,10 +358,11 @@ def read_state(path=None):
 
 
 def trailer_value(phase=None, environ=None):
-    """The `Vibe-Tokens:` trailer body: measured count, else `proxy:<bytes>`, else
-    `unmeasured` — the same three-way spend resolution the rest of this module uses."""
-    spent, _source = resolve_spend(environ=environ)
+    """The `Vibe-Tokens:` trailer body: `ce:<n>` for a cost-equivalent measurement, a
+    bare count for a raw one, else `proxy:<bytes>`, else `unmeasured` — the same spend
+    resolution the rest of this module uses, with the unit never left to guesswork."""
+    spent, _source, unit, _raw = spend_detail(environ=environ)
     if spent is not None:
-        return str(spent)
+        return f"ce:{spent}" if unit == COST_EQUIVALENT else str(spent)
     proxy = byte_proxy(phase) if phase is not None else None
     return f"proxy:{proxy}" if proxy is not None else "unmeasured"

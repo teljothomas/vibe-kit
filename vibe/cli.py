@@ -589,6 +589,8 @@ def cmd_budget(args):
     print(
         f"phase {phase}: budget={_fmt_opt(rpt['budget'], 'unset')} "
         f"spent={_fmt_opt(rpt['spent'], 'unmeasured')} "
+        f"unit={rpt['unit'] or 'n/a'} "
+        f"raw_tokens={_fmt_opt(rpt['raw_tokens'], 'n/a')} (unweighted, not cost) "
         f"remaining={_fmt_opt(rpt['remaining'], 'n/a')} "
         f"source={rpt['source']} "
         f"byte_proxy={_fmt_opt(rpt['proxy_bytes'], 'n/a')} (proxy)"

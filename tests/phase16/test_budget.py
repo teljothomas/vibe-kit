@@ -69,7 +69,53 @@ def test_resolve_spend_transcript_adapter(tmp_path):
     })
 
     assert source == "claude-code-transcript"
-    assert spent == 100 + 50 + 10 + 5 + 2 + 3
+    # Cost-equivalent, not a flat sum: output 5x, cache write 1.25x, cache read 0.1x.
+    assert spent == round((100 + 10) * 1.0 + (50 + 5) * 5.0 + 2 * 1.25 + 3 * 0.1)
+
+
+def test_transcript_usage_reports_both_meters(tmp_path):
+    transcript = tmp_path / "session.jsonl"
+    transcript.write_text(json.dumps({"message": {"usage": {
+        "input_tokens": 1000, "output_tokens": 1000,
+        "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 1000,
+    }}}) + "\n")
+
+    usage = budget_mod.transcript_usage(transcript)
+
+    assert usage["raw_total"] == 4000
+    assert usage["cost_equivalent"] == 1000 + 5000 + 1250 + 100
+    assert usage["output_tokens"] == 1000
+
+
+def test_cache_read_heavy_session_is_not_charged_like_input(tmp_path):
+    """The bug this replaced: 10M cache reads read as 10M spend instead of 1M."""
+    transcript = tmp_path / "session.jsonl"
+    transcript.write_text(json.dumps({"message": {"usage": {
+        "cache_read_input_tokens": 10_000_000,
+    }}}) + "\n")
+
+    assert budget_mod.transcript_usage(transcript)["cost_equivalent"] == 1_000_000
+
+
+def test_report_labels_the_unit_and_keeps_the_raw_sum(tmp_path):
+    transcript = tmp_path / "session.jsonl"
+    transcript.write_text(json.dumps({"message": {"usage": {
+        "input_tokens": 10, "output_tokens": 10,
+    }}}) + "\n")
+
+    rpt = budget_mod.report({}, environ={"CLAUDE_TRANSCRIPT_PATH": str(transcript)})
+
+    assert rpt["unit"] == budget_mod.COST_EQUIVALENT
+    assert rpt["spent"] == 60
+    assert rpt["raw_tokens"] == 20
+
+
+def test_env_adapter_spend_stays_raw_and_is_labelled_raw():
+    rpt = budget_mod.report({}, environ={"VIBE_TOKENS_SPENT": "4321"})
+
+    assert rpt["unit"] == budget_mod.RAW
+    assert rpt["spent"] == 4321
+    assert rpt["raw_tokens"] is None
 
 
 def test_resolve_spend_transcript_missing_falls_back_to_env(tmp_path):
